@@ -37,7 +37,7 @@ create table if not exists public.outfits (
   item_ids uuid[] not null default '{}',
   extra_item_id uuid,
   status text not null default 'suggested' check (status in ('suggested', 'worn', 'rejected')),
-  source text not null default 'app' check (source in ('app', 'push')),
+  source text not null default 'app' check (source in ('app', 'push', 'plan')),
   weather jsonb,
   reasons jsonb not null default '[]',
   created_at timestamptz not null default now(),
@@ -113,5 +113,8 @@ alter table public.wardrobe_items add constraint wardrobe_items_image_path_check
 alter table public.wardrobe_items drop constraint if exists wardrobe_items_sizes_check;
 alter table public.wardrobe_items add constraint wardrobe_items_sizes_check
   check (char_length(coalesce(name, '')) <= 80 and char_length(notes) <= 500 and cardinality(tags) <= 20);
+-- 'plan' = תלבושת שנבחרה מראש בטאב "תכנון" (לערב / למחר)
+alter table public.outfits drop constraint if exists outfits_source_check;
+alter table public.outfits add constraint outfits_source_check check (source in ('app', 'push', 'plan'));
 alter table public.outfits drop constraint if exists outfits_sizes_check;
 alter table public.outfits add constraint outfits_sizes_check check (cardinality(item_ids) <= 12);

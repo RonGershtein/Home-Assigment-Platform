@@ -6,12 +6,14 @@ import { Segmented, Skeletons } from "../components/ui";
 import { useTable } from "../hooks/useTable";
 import { profileFor, saveProfile } from "../lib/fashion";
 import TodayTab from "./fashion/TodayTab";
+import PlanTab from "./fashion/PlanTab";
 import ClosetTab from "./fashion/ClosetTab";
 import HistoryTab from "./fashion/HistoryTab";
 import PrefsSheet from "./fashion/PrefsSheet";
 
 const TABS = [
   { value: "today", label: "היום" },
+  { value: "plan", label: "תכנון" },
   { value: "closet", label: "הארון" },
   { value: "history", label: "היסטוריה" },
 ];
@@ -72,6 +74,7 @@ export default function Fashion({ user }) {
               goCloset={() => setTab("closet")}
             />
           )}
+          {tab === "plan" && <PlanTab me={me} items={myItems} outfits={myOutfits} outfitsApi={outfits} profile={profile} />}
           {tab === "closet" && <ClosetTab me={me} owners={owners} nameOf={nameOf} allItems={items.rows} allOutfits={outfits.rows} itemsApi={items} />}
           {tab === "history" && <HistoryTab outfits={myOutfits} items={myItems} outfitsApi={outfits} itemsApi={items} />}
         </>

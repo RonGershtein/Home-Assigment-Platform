@@ -12,7 +12,9 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
   const active = useMemo(() => items.filter((i) => i.status === "active"), [items]);
   const wornToday = outfits.find((o) => o.for_date === today && o.status === "worn");
   // ההצעה מהתראת הבוקר: לפי ?outfit=, או ההצעה של היום גם כשנכנסים בלי ללחוץ על ההתראה
-  const pushed = outfits.find((o) => (pushedId ? o.id === pushedId : o.source === "push") && o.for_date === today && o.status === "suggested");
+  // תוכנית מטאב "תכנון" קודמת להצעת הבוקר
+  const todays = outfits.filter((o) => o.for_date === today && o.status === "suggested");
+  const pushed = pushedId ? todays.find((o) => o.id === pushedId) : todays.find((o) => o.source === "plan") ?? todays.find((o) => o.source === "push");
 
   const [occasion, setOccasion] = useState(() => {
     const o = pushed?.occasion ?? occasionForDay(today, profile.weekly ?? undefined);
@@ -182,7 +184,7 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
           <div className="card p-4">
             <div className="flex items-center justify-between mb-3">
               <p className="text-[15px] font-semibold">
-                {occ?.icon} {pushedOutfit ? "ההצעה מהבוקר" : `תלבושת ל${occ?.label}`}
+                {occ?.icon} {pushedOutfit ? (pushed.source === "plan" ? "התוכנית שלך" : "ההצעה מהבוקר") : `תלבושת ל${occ?.label}`}
               </p>
               {locked.length > 0 && (
                 <button type="button" className="text-[13px] text-accent-text font-medium" onClick={() => setLocked([])}>
@@ -263,7 +265,7 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
   );
 }
 
-function WeatherCard({ weather, state, temps, city }) {
+export function WeatherCard({ weather, state, temps, city, when }) {
   if (state === "loading") return <div className="skeleton h-[74px]" />;
   if (state === "error" || !weather)
     return <p className="card p-4 text-[14px] text-muted">אין תחזית כרגע. התלבושת מחושבת בלי מזג אוויר.</p>;
@@ -272,6 +274,7 @@ function WeatherCard({ weather, state, temps, city }) {
       <span className="text-[34px] leading-none">{weather.icon}</span>
       <div className="flex-1 min-w-0">
         <p className="text-[15px] font-semibold truncate">
+          {when ? `${when} · ` : ""}
           {city} · {weather.label}
         </p>
         <p className="text-[13px] text-muted truncate">{weatherText(weather).split(" · ").slice(1).join(" · ")}</p>

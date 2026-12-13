@@ -273,3 +273,11 @@ test("חולצה ארוכה עבה לא הולכת עם מכנס קצר", () => 
     assert.ok(!(sb.includes("warm_top") && sb.some((x) => ["shorts", "tailored_shorts"].includes(x))), sb.join(","));
   }
 });
+
+test("תכנון: count=5 לערב של מחר - 5 תלבושות שונות, ערביות", () => {
+  const r = generateOutfits(closet(), { occasion: "dinner", weather: weather({ min: 12, max: 19 }), today: "2026-12-14", seed: "u|plan|0", count: 5, ignoreToday: true });
+  assert.equal(r.outfits.length, 5);
+  const keys = new Set(r.outfits.map((o) => o.items.map((i) => i.id).sort().join()));
+  assert.equal(keys.size, 5);
+  for (const o of r.outfits) assert.ok(!subs(o).includes("flip_flops") && !subs(o).includes("shorts"));
+});
