@@ -7,7 +7,7 @@ import { OCCASIONS, OCCASION_BY_ID, OCCASION_WINDOWS, fetchWeather, generateOutf
 import { ItemTile } from "./ItemImage";
 import { WeatherCard } from "./TodayTab";
 
-const COUNTS = [3, 4, 5].map((n) => ({ value: n, label: `${n} הצעות` }));
+const COUNTS = [3, 4, 5].map((n) => ({ value: n, label: String(n) }));
 
 const addDays = (day, n) => {
   const d = parseDay(day);
@@ -59,22 +59,25 @@ export default function PlanTab({ me, items, outfits, outfitsApi, profile }) {
   }, [day, profile.lat, profile.lon, profile.timezone]);
 
   const active = useMemo(() => items.filter((i) => i.status === "active"), [items]);
+  // התוכניות של אותו יום לא נחשבות "הוצעו לאחרונה", אחרת התלבושת שנשמרה נעלמת מהרשימה מיד אחרי השמירה
+  const history = useMemo(() => outfits.filter((o) => !(o.source === "plan" && o.for_date === day)), [outfits, day]);
+  const planned = outfits.find((o) => o.for_date === day && o.source === "plan" && o.status === "suggested" && o.occasion === occasion);
+  const otherPlans = outfits.filter((o) => o.for_date === day && o.source === "plan" && o.status === "suggested" && o.occasion !== occasion);
   const result = useMemo(
     () =>
       generateOutfits(active, {
         occasion,
         weather,
         today: day,
-        history: outfits,
+        history,
         prefs: profile.prefs,
         seed: `${me}|plan|${attempt}`,
         count,
         ignoreToday: true,
       }),
-    [active, occasion, weather, day, outfits, profile.prefs, me, attempt, count]
+    [active, occasion, weather, day, history, profile.prefs, me, attempt, count]
   );
   const temps = weather ? windowTemps(weather, OCCASION_WINDOWS[occasion]?.window) : null;
-  const planned = outfits.find((o) => o.for_date === day && o.source === "plan" && o.status === "suggested");
 
   const choose = async (o, i) => {
     setSaving(i);
@@ -90,7 +93,7 @@ export default function PlanTab({ me, items, outfits, outfitsApi, profile }) {
     try {
       if (planned) await outfitsApi.update(planned.id, row);
       else await outfitsApi.create({ ...row, user_id: me, source: "plan" });
-      toast.success(`נשמר ל${WHEN.find((w) => w.value === when).label}. יחכה לך בטאב "היום"`);
+      toast.success(`נשמר ל${OCCASION_BY_ID[occasion]?.label}, ${WHEN.find((w) => w.value === when).label}. יחכה לך בטאב "היום"`);
     } catch {
       /* useTable כבר הציג שגיאה */
     } finally {
@@ -101,12 +104,32 @@ export default function PlanTab({ me, items, outfits, outfitsApi, profile }) {
   if (!active.length)
     return <Empty icon={<Shirt size={28} />} title="הארון עוד ריק" text="אחרי שמתייגים כמה בגדים, אפשר לתכנן כאן תלבושות לערב ולימים הקרובים" />;
 
+  const keyOf = (o) => o.items.map((x) => x.id).join();
+  const plannedKey = planned?.item_ids.join();
+  const byId = new Map(active.map((i) => [i.id, i]));
+  const plannedOutfit =
+    planned && !result.outfits.some((o) => keyOf(o) === plannedKey)
+      ? {
+          items: planned.item_ids.map((id) => byId.get(id)).filter(Boolean),
+          extra: byId.get(planned.extra_item_id) ? { item: byId.get(planned.extra_item_id), reason: "לקחת איתך" } : null,
+          reasons: planned.reasons ?? [],
+        }
+      : null;
+  const list = plannedOutfit?.items.length ? [plannedOutfit, ...result.outfits.slice(0, count - 1)] : result.outfits;
   const occ = OCCASION_BY_ID[occasion];
   const whenLabel = WHEN.find((w) => w.value === when).label;
 
   return (
     <div className="space-y-4">
-      <Segmented value={when} onChange={pickWhen} options={WHEN} />
+      <div className="flex gap-2">
+        <Segmented value={when} onChange={pickWhen} options={WHEN} className="flex-1 min-w-0" />
+        <Segmented value={count} onChange={setCount} options={COUNTS} className="w-[124px] shrink-0" />
+      </div>
+      {otherPlans.length > 0 && (
+        <p className="text-[13px] text-muted px-1">
+          כבר תכננת ל{whenLabel}: {otherPlans.map((o) => `${OCCASION_BY_ID[o.occasion]?.icon} ${OCCASION_BY_ID[o.occasion]?.label}`).join(", ")}
+        </p>
+      )}
       <WeatherCard weather={weather} state={weatherState} temps={temps} city={profile.city} when={whenLabel} />
 
       <div className="hscroll -mx-4 px-4">
@@ -117,7 +140,6 @@ export default function PlanTab({ me, items, outfits, outfitsApi, profile }) {
         ))}
       </div>
 
-      <Segmented value={count} onChange={setCount} options={COUNTS} />
 
       {result.warnings.length > 0 && (
         <div className="rounded-2xl bg-raised p-3 space-y-1">
@@ -134,17 +156,15 @@ export default function PlanTab({ me, items, outfits, outfitsApi, profile }) {
       ) : (
         <>
           <p className="text-[14px] text-muted px-1">
-            {result.outfits.length < count
-              ? `מצאתי ${result.outfits.length} תלבושות שונות באמת ל${occ?.label} (${whenLabel}). עם עוד בגדים בארון יהיו יותר`
-              : `${result.outfits.length} תלבושות ל${occ?.label}, ${whenLabel}`}
+            {list.length < count
+              ? `מצאתי ${list.length} תלבושות שונות באמת ל${occ?.label} (${whenLabel}). עם עוד בגדים בארון יהיו יותר`
+              : `${list.length} תלבושות ל${occ?.label}, ${whenLabel}`}
           </p>
-          {result.outfits.map((o, i) => {
-            const isPlanned = planned && planned.occasion === occasion && planned.item_ids.join() === o.items.map((x) => x.id).join();
+          {list.map((o, i) => {
+            const isPlanned = plannedKey === keyOf(o);
             return (
-              <div key={o.items.map((x) => x.id).join()} className="card p-4">
-                <p className="text-[15px] font-semibold mb-3">
-                  {i === 0 ? "ההמלצה" : `אפשרות ${i + 1}`}
-                </p>
+              <div key={keyOf(o)} className={`card p-4 ${isPlanned ? "ring-2 ring-accent" : ""}`}>
+                <p className="text-[15px] font-semibold mb-3">{isPlanned ? "✓ התוכנית שלך" : i === 0 ? "ההמלצה" : `אפשרות ${i + 1}`}</p>
                 <div className="grid grid-cols-3 gap-2">
                   {o.items.map((it) => (
                     <ItemTile key={it.id} item={it} />

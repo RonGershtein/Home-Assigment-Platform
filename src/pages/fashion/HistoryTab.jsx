@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { History, Trash2 } from "lucide-react";
 import { Empty } from "../../components/ui";
 import { OCCASION_BY_ID, daysBetween, unwearItems } from "../../lib/fashion";
@@ -13,7 +13,18 @@ export default function HistoryTab({ outfits, items, outfitsApi, itemsApi }) {
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
 
   // מחיקה מההיסטוריה מחזירה גם את מוני הלבישה של הפריטים (בשביל הרוטציה)
+  // מחיקה בשתי נגיעות (נגיעה ראשונה מבקשת אישור ל-3 שניות), כדי שלא יימחק בטעות
+  const [armed, setArmed] = useState(null);
+  const timer = useRef();
+  useEffect(() => () => clearTimeout(timer.current), []);
   const removeWorn = async (o) => {
+    if (armed !== o.id) {
+      setArmed(o.id);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setArmed(null), 3000);
+      return;
+    }
+    setArmed(null);
     try {
       await outfitsApi.remove(o.id);
       await unwearItems(o, o.item_ids ?? [], { outfits, items, itemsApi });
@@ -22,7 +33,7 @@ export default function HistoryTab({ outfits, items, outfitsApi, itemsApi }) {
     }
   };
 
-  if (!worn.length) return <Empty icon={<History size={28} />} title="עוד לא נרשמו תלבושות" text='כל "אחלה, לובש/ת את זה" נשמר כאן, וכך המנוע יודע מה לא לחזור עליו' />;
+  if (!worn.length) return <Empty icon={<History size={28} />} title="עוד לא נרשמו תלבושות" text='כל "לובש/ת את זה" נשמר כאן, וכך המנוע יודע מה לא לחזור עליו' />;
 
   return (
     <div>
@@ -37,8 +48,14 @@ export default function HistoryTab({ outfits, items, outfitsApi, itemsApi }) {
                 <p className="text-[14px] font-medium">
                   {occ?.icon} {occ?.label} · <span className="text-muted num">{fmtDate(o.for_date)}</span>
                 </p>
-                <button type="button" className="icon-btn text-muted" aria-label="מחיקה מההיסטוריה" onClick={() => removeWorn(o)}>
+                <button
+                  type="button"
+                  className={armed === o.id ? "btn h-9 px-3 text-[13px] bg-crit text-white" : "icon-btn text-muted"}
+                  aria-label="מחיקה מההיסטוריה"
+                  onClick={() => removeWorn(o)}
+                >
                   <Trash2 size={16} />
+                  {armed === o.id && "למחוק?"}
                 </button>
               </div>
               <div className="flex gap-2 overflow-x-auto">

@@ -9,7 +9,7 @@
 // category, formality ו-warmth נגזרים מהסוג. מפתח: SUPABASE_SERVICE_KEY (service role / secret) - רק בסביבה, לעולם לא ב-VITE_*.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { COLOR_BY_ID, COLORS, PATTERN_BY_ID, PATTERNS, SUB_BY_ID, SUBCATEGORIES, defaultsFor } from "../supabase/functions/_shared/wardrobe/taxonomy.js";
+import { COLOR_BY_ID, COLORS, FIT_BY_ID, PATTERN_BY_ID, PATTERNS, SUB_BY_ID, SUBCATEGORIES, defaultsFor } from "../supabase/functions/_shared/wardrobe/taxonomy.js";
 
 const URL_ = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = process.env.SUPABASE_SERVICE_KEY || "";
@@ -42,9 +42,18 @@ async function pull(dir = "wardrobe-drafts") {
   console.log(`${out.length} פריטים לתיוג -> ${dir}/`);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const level = (v) => v == null || (Number.isInteger(v) && v >= 1 && v <= 5);
+
+// הכל נבדק מראש מול הטקסונומיה ומגבלות הטבלה, כדי שלא ייכשל באמצע
 function validate(t) {
   const errs = [];
-  if (!t.id) errs.push("חסר id");
+  if (!t || typeof t !== "object") return ["שורה לא תקינה"];
+  if (!UUID.test(t.id ?? "")) errs.push("id חסר או לא תקין");
+  if (t.fit && !FIT_BY_ID[t.fit]) errs.push(`גזרה לא מוכרת: ${t.fit}`);
+  if (!level(t.formality)) errs.push(`רשמיות צריכה להיות 1-5: ${t.formality}`);
+  if (!level(t.warmth)) errs.push(`חמימות צריכה להיות 1-5: ${t.warmth}`);
+  if (t.name != null && (typeof t.name !== "string" || t.name.length > 80)) errs.push("שם עד 80 תווים");
   if (!SUB_BY_ID[t.subcategory]) errs.push(`סוג לא מוכר: ${t.subcategory}`);
   if (!COLOR_BY_ID[t.color]) errs.push(`צבע לא מוכר: ${t.color}`);
   if (t.color2 && !COLOR_BY_ID[t.color2]) errs.push(`צבע משני לא מוכר: ${t.color2}`);
@@ -54,12 +63,16 @@ function validate(t) {
 
 async function apply(file) {
   const tags = JSON.parse(await readFile(file, "utf8"));
-  const bad = tags.map((t) => [t.id, validate(t)]).filter(([, e]) => e.length);
+  if (!Array.isArray(tags)) throw new Error("הקובץ צריך להכיל מערך");
+  const bad = tags.map((t) => [t?.id, validate(t)]).filter(([, e]) => e.length);
+  const seen = new Set();
+  for (const t of tags) if (seen.has(t?.id)) bad.push([t.id, ["id כפול בקובץ"]]); else seen.add(t?.id);
   if (bad.length) {
     for (const [id, e] of bad) console.error(id, e.join(", "));
     throw new Error(`${bad.length} שורות לא תקינות, לא עודכן כלום`);
   }
   let n = 0;
+  const skipped = [];
   for (const t of tags) {
     const d = defaultsFor(t.subcategory);
     const patch = {
@@ -74,10 +87,23 @@ async function apply(file) {
       ...(t.fit ? { fit: t.fit } : {}),
       status: "active",
     };
-    await api(`/rest/v1/wardrobe_items?id=eq.${encodeURIComponent(t.id)}`, { method: "PATCH", body: JSON.stringify(patch), headers: { prefer: "return=minimal" } });
-    n++;
+    // רק פריט שעדיין טיוטה: אם תויג בינתיים באפליקציה, לא דורסים
+    let res;
+    try {
+      res = await api(`/rest/v1/wardrobe_items?id=eq.${encodeURIComponent(t.id)}&status=eq.draft&select=id`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+        headers: { prefer: "return=representation" },
+      });
+    } catch (e) {
+      console.error(`נעצר ב-${t.id}. עודכנו עד כאן ${n} פריטים (אפשר להריץ שוב: מה שכבר עודכן ידולג)`);
+      throw e;
+    }
+    if ((await res.json()).length) n++;
+    else skipped.push(t.id);
   }
   console.log(`עודכנו ${n} פריטים`);
+  if (skipped.length) console.log(`דולגו ${skipped.length} (לא קיימים או כבר תויגו באפליקציה): ${skipped.join(", ")}`);
 }
 
 function vocab() {

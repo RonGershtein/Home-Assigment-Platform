@@ -105,16 +105,17 @@ begin
   end if;
 end $$;
 
+-- not valid: נאכף על כל כתיבה חדשה, אבל שורה ישנה חריגה לא מכשילה הרצה חוזרת של הקובץ
 -- הקשחה (סקירת אבטחה): נתיב תמונה רק בתיקייה של הבעלים בבאקט, וגבולות גודל לשדות חופשיים
 -- (מונע הפניה של סקריפט הקטלוג / הדפדפן לכתובות אחרות, ומטען כבד לפונקציית ההתראות)
 alter table public.wardrobe_items drop constraint if exists wardrobe_items_image_path_check;
 alter table public.wardrobe_items add constraint wardrobe_items_image_path_check
-  check (image_path is null or (image_path ~ '^[0-9a-f-]{36}/[A-Za-z0-9._-]+$' and split_part(image_path, '/', 1) = user_id::text and position('..' in image_path) = 0));
+  check (image_path is null or (image_path ~ '^[0-9a-f-]{36}/[A-Za-z0-9._-]+$' and split_part(image_path, '/', 1) = user_id::text and position('..' in image_path) = 0)) not valid;
 alter table public.wardrobe_items drop constraint if exists wardrobe_items_sizes_check;
 alter table public.wardrobe_items add constraint wardrobe_items_sizes_check
-  check (char_length(coalesce(name, '')) <= 80 and char_length(notes) <= 500 and cardinality(tags) <= 20);
+  check (char_length(coalesce(name, '')) <= 80 and char_length(notes) <= 500 and cardinality(tags) <= 20) not valid;
 -- 'plan' = תלבושת שנבחרה מראש בטאב "תכנון" (לערב / למחר)
 alter table public.outfits drop constraint if exists outfits_source_check;
 alter table public.outfits add constraint outfits_source_check check (source in ('app', 'push', 'plan'));
 alter table public.outfits drop constraint if exists outfits_sizes_check;
-alter table public.outfits add constraint outfits_sizes_check check (cardinality(item_ids) <= 12);
+alter table public.outfits add constraint outfits_sizes_check check (cardinality(item_ids) <= 12) not valid;

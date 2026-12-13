@@ -127,7 +127,7 @@ export default function ClosetTab({ me, owners, nameOf, allItems, allOutfits, it
             {stats.forgotten.slice(0, 12).map(({ item, days }) => (
               <button key={item.id} type="button" className="press shrink-0 w-20 text-center" onClick={() => setEditing(item)}>
                 <ItemImage item={item} className="w-20 h-20" />
-                <span className="block text-[11px] text-muted mt-1">{days == null ? "עוד לא" : `${days} ימים`}</span>
+                <span className="block text-[11px] text-muted mt-1">{days == null ? "עוד לא נלבש" : `${days} ימים`}</span>
               </button>
             ))}
           </div>

@@ -3,7 +3,12 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 // גיליון תחתון בסגנון iOS: נכנס מלמטה, נסגר בגרירה מטה (גם בהחלקה מהירה), ברקע או ב-X
-export default function Sheet({ open, onClose, title, children, footer }) {
+export default function Sheet({ open, onClose, title, children, footer, scrollKey }) {
+  const body = useRef(null);
+  // תוכן חדש באותו גיליון (למשל תור תיוג): מתחילים מלמעלה
+  useEffect(() => {
+    if (body.current) body.current.scrollTop = 0;
+  }, [scrollKey]);
   const [mounted, setMounted] = useState(open);
   const [shown, setShown] = useState(false);
   const panel = useRef(null);
@@ -87,7 +92,7 @@ export default function Sheet({ open, onClose, title, children, footer }) {
             </button>
           </div>
         </div>
-        <div className="overflow-y-auto overscroll-contain px-5 pt-3 pb-4 flex-1">{children}</div>
+        <div ref={body} className="overflow-y-auto overscroll-contain px-5 pt-3 pb-4 flex-1">{children}</div>
         {footer && <div className="px-5 pt-3 border-t pb-[calc(12px+env(safe-area-inset-bottom))]">{footer}</div>}
         {!footer && <div className="pb-[env(safe-area-inset-bottom)]" />}
       </div>

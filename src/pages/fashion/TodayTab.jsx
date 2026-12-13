@@ -10,11 +10,19 @@ import { ItemImage, ItemTile } from "./ItemImage";
 export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, profile, pushedId, goCloset }) {
   const today = todayStr();
   const active = useMemo(() => items.filter((i) => i.status === "active"), [items]);
-  const wornToday = outfits.find((o) => o.for_date === today && o.status === "worn");
   // ההצעה מהתראת הבוקר: לפי ?outfit=, או ההצעה של היום גם כשנכנסים בלי ללחוץ על ההתראה
-  // תוכנית מטאב "תכנון" קודמת להצעת הבוקר
+  // תוכנית מטאב "תכנון" קודמת להצעת הבוקר. תוכנית לערב תופסת את המסך רק מ-15:00; לפני כן היא כרטיס קטן למטה
   const todays = outfits.filter((o) => o.for_date === today && o.status === "suggested");
-  const pushed = pushedId ? todays.find((o) => o.id === pushedId) : todays.find((o) => o.source === "plan") ?? todays.find((o) => o.source === "push");
+  const isEvening = (o) => OCCASION_BY_ID[o.occasion]?.evening;
+  const afternoon = new Date().getHours() >= 15;
+  const plans = todays.filter((o) => o.source === "plan");
+  const activePlan = plans.find((o) => !isEvening(o)) ?? (afternoon ? plans.find(isEvening) : null);
+  const laterPlan = activePlan ? null : plans.find(isEvening);
+  const pushed = pushedId ? todays.find((o) => o.id === pushedId) : activePlan ?? todays.find((o) => o.source === "push");
+  // תוכנית לערב פעילה: מה שנלבש בבוקר לא מסתיר אותה
+  const wornToday = outfits.find(
+    (o) => o.for_date === today && o.status === "worn" && !(pushed?.source === "plan" && isEvening(pushed) && o.occasion !== pushed.occasion)
+  );
 
   const [occasion, setOccasion] = useState(() => {
     const o = pushed?.occasion ?? occasionForDay(today, profile.weekly ?? undefined);
@@ -187,12 +195,12 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
                 {occ?.icon} {pushedOutfit ? (pushed.source === "plan" ? "התוכנית שלך" : "ההצעה מהבוקר") : `תלבושת ל${occ?.label}`}
               </p>
               {locked.length > 0 && (
-                <button type="button" className="text-[13px] text-accent-text font-medium" onClick={() => setLocked([])}>
+                <button type="button" className="text-[13px] text-accent-text font-medium py-2.5 ps-3" onClick={() => setLocked([])}>
                   ביטול נעילות
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2">
               {outfit.items.map((it) => (
                 <ItemTile
                   key={it.id}
@@ -229,12 +237,12 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
               ))}
             </ul>
 
-            <div className="grid grid-cols-[1fr_auto] gap-2 mt-4">
-              <button type="button" className="btn btn-primary h-12" disabled={busy} onClick={wear}>
-                {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} strokeWidth={2.6} />} אחלה, לובש/ת את זה
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 mt-4">
+              <button type="button" className="btn btn-primary h-12 min-w-0 px-3" disabled={busy} onClick={wear}>
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} strokeWidth={2.6} />} <span className="truncate">לובש/ת את זה</span>
               </button>
-              <button type="button" className="btn btn-soft h-12 px-4" disabled={busy} onClick={another}>
-                <RefreshCw size={17} /> משהו אחר
+              <button type="button" className="btn btn-soft h-12 px-3" disabled={busy} onClick={another} aria-label="משהו אחר">
+                <RefreshCw size={17} /> <span className="hidden min-[360px]:inline">משהו אחר</span>
               </button>
             </div>
             {!pushedOutfit && <p className="text-[12px] text-muted mt-2 text-center">נגיעה במנעול על פריט = לבנות את התלבושת סביבו</p>}
@@ -261,6 +269,29 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
           )}
         </>
       )}
+
+      {laterPlan && <LaterPlanCard plan={laterPlan} items={items} />}
+    </div>
+  );
+}
+
+// תוכנית לערב שנשמרה בטאב "תכנון": בבוקר רק תזכורת קטנה, מ-15:00 היא התלבושת הראשית
+function LaterPlanCard({ plan, items }) {
+  const its = plan.item_ids.map((id) => items.find((i) => i.id === id)).filter(Boolean);
+  const occ = OCCASION_BY_ID[plan.occasion];
+  return (
+    <div className="card p-3 flex items-center gap-3">
+      <div className="flex -space-x-2 space-x-reverse shrink-0">
+        {its.slice(0, 4).map((it) => (
+          <ItemImage key={it.id} item={it} className="w-11 h-11 border-2 border-card" rounded="rounded-xl" />
+        ))}
+      </div>
+      <div className="min-w-0">
+        <p className="text-[14px] font-semibold">
+          {occ?.icon} הערב: התוכנית שלך ל{occ?.label}
+        </p>
+        <p className="text-[12px] text-muted truncate">{its.map(itemLabel).join(" · ")}</p>
+      </div>
     </div>
   );
 }

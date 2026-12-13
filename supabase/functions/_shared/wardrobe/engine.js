@@ -91,10 +91,14 @@ export function usageStats(items, history = [], today) {
   const suggested14 = new Map()
   // "כנראה נלבש": הצעה מיום קודם שלא נדחתה ולא נרשמה במקומה תלבושת אחרת. לא כלל ברזל, רק דחיפה לגיוון
   const soft = new Map()
-  const wornDays = new Set(history.filter((o) => o.status === 'worn').map((o) => o.for_date))
+  const worn = history.filter((o) => o.status === 'worn')
+  const wornDays = new Set(worn.map((o) => o.for_date))
+  const wornSlots = new Set(worn.map((o) => `${o.for_date}|${o.occasion}`))
   for (const it of items) if (it.last_worn_on) last.set(it.id, it.last_worn_on)
   for (const o of history) {
-    if (o.status !== 'suggested' || !o.for_date || wornDays.has(o.for_date)) continue
+    if (o.status !== 'suggested' || !o.for_date) continue
+    // תוכנית לערב לא "נמחקת" בגלל שנרשמה תלבושת יום באותו תאריך
+    if (o.source === 'plan' ? wornSlots.has(`${o.for_date}|${o.occasion}`) : wornDays.has(o.for_date)) continue
     const age = daysBetween(o.for_date, today)
     if (age < 1 || age > 14) continue
     for (const id of o.item_ids || []) if (!soft.get(id) || soft.get(id) < o.for_date) soft.set(id, o.for_date)
@@ -164,8 +168,10 @@ export function allowedFor(item, occ, opts = {}) {
     if (slot === 'outer') return !!sub?.sport || SPORT_OUTERS.has(item.subcategory)
   }
   // מכנס קצר במשרד בימים חמים (נפוץ בהייטק בישראל), רק אם הופעל בהעדפות
-  const officeShorts = occ.id === 'work' && item.subcategory === 'shorts' && opts.prefs?.officeShorts && (opts.T ?? 0) >= 28
-  if (!officeShorts && (occ.blocked?.includes(item.subcategory) || occ.blocked?.includes(item.pattern))) return false
+  const isShorts = item.subcategory === 'shorts' || item.subcategory === 'tailored_shorts'
+  if (occ.id === 'work' && isShorts) {
+    if (!(opts.prefs?.officeShorts && (opts.T ?? 0) >= 28)) return false
+  } else if (occ.blocked?.includes(item.subcategory) || occ.blocked?.includes(item.pattern)) return false
   // ארוחת שישי צנועה: בלי חצאית קצרה ובלי בדים שקופים
   if (occ.id === 'shabbat' && opts.prefs?.shabbatModest && (item.subcategory === 'skirt' || item.tags?.includes('sheer'))) return false
   const f = formalityOf(item)
@@ -723,6 +729,9 @@ export function generateOutfits(items, ctx = {}) {
     for (const p of first.pieces)
       if (locked.has(p.item.id) && SUB_BY_ID[p.item.subcategory]?.minT != null && temps.main < SUB_BY_ID[p.item.subcategory].minT - 3)
         warnings.push(`${itemLabel(p.item)} קליל מדי ל-${Math.round(temps.main - (temps.shift || 0))}°`)
+      else if (locked.has(p.item.id) && SUB_BY_ID[p.item.subcategory]?.maxT != null && temps.main > SUB_BY_ID[p.item.subcategory].maxT + 3)
+        warnings.push(`${itemLabel(p.item)} חם מדי ל-${Math.round(temps.main - (temps.shift || 0))}°`)
+  if (warnings.some((w) => w.endsWith('°') && w.includes(' חם מדי ל-'))) warnings.splice(warnings.indexOf('הפריט הנעול חם מדי למזג האוויר של היום'), warnings.includes('הפריט הנעול חם מדי למזג האוויר של היום') ? 1 : 0)
   const outfits = chosen.map((c) => finish(c, { scored, temps, occ, win, rainy, trends, today, hasHistory: usage.last.size > 0 }))
   return { outfits, warnings, temps, trends, occasion: occ.id }
 }
@@ -826,7 +835,8 @@ export function closetStats(items, history, today) {
   })
   const worn30 = withDays.filter((x) => x.days != null && x.days <= 30).length
   const forgotten = withDays
-    .filter((x) => x.days == null || x.days > 30)
+    // פריט שעוד לא נלבש נחשב "נשכח" רק אם הוא בארון יותר מחודש
+    .filter((x) => (x.days == null ? !x.item.created_at || daysBetween(String(x.item.created_at).slice(0, 10), today) > 30 : x.days > 30))
     .sort((a, b) => (b.days ?? 1e9) - (a.days ?? 1e9))
   const most = withDays.filter((x) => x.count > 0).sort((a, b) => b.count - a.count).slice(0, 5)
   const byCategory = {}

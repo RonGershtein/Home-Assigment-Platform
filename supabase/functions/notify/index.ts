@@ -255,9 +255,10 @@ async function outfit(subs: Sub[]) {
         handled.push(keyOf(u));
         continue;
       }
-      const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date").eq("user_id", u).gte("for_date", since).limit(500);
-      // כבר נבחרה / נלבשה תלבושת להיום - לא מציקים
-      if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected")) {
+      const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date,source,occasion").eq("user_id", u).gte("for_date", since).limit(500);
+      // כבר נבחרה / נלבשה / תוכננה תלבושת להיום - לא מציקים. תוכנית לערב לא מחליפה את הצעת הבוקר
+      const eveningPlan = (o: { source?: string; occasion?: string }) => o.source === "plan" && OCCASION_BY_ID[o.occasion ?? ""]?.evening;
+      if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected" && !eveningPlan(o))) {
         handled.push(keyOf(u));
         continue;
       }

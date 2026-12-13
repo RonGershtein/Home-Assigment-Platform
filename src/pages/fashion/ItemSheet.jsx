@@ -3,7 +3,7 @@ import { Heart, Loader2, Wand2 } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import { DeleteButton, Field, Segmented } from "../../components/ui";
 import {
-  CATEGORIES, COLORS, FITS, PATTERNS, SUB_BY_ID, TAGS, PATTERN_BY_ID, defaultsFor, itemLabel, subcategoriesOf, clothingUrl,
+  CATEGORIES, COLORS, FITS, PATTERNS, SUB_BY_ID, TAGS, PATTERN_BY_ID, MATERIAL_BY_ID, defaultsFor, itemLabel, subcategoriesOf, clothingUrl,
 } from "../../lib/fashion";
 import { clothesVisionAvailable, recognizeClothing } from "../../lib/clothesVision";
 import { ItemImage } from "./ItemImage";
@@ -67,11 +67,13 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
   const [guess, setGuess] = useState(null);
   const [guessing, setGuessing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [moreSubs, setMoreSubs] = useState(false);
 
   useEffect(() => {
     setF(item ?? {});
     setTouched({});
     setGuess(null);
+    setMoreSubs(false);
   }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // זיהוי במכשיר (אם קובץ ההטבעות קיים): מציע סוג ודוגמה לפריט שעוד לא תויג
@@ -105,7 +107,6 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
     set({ subcategory: sub, category: d.category ?? f.category, formality: touched.formality ? f.formality : d.formality, warmth: touched.warmth ? f.warmth : d.warmth });
   };
   // תיוג מהיר: רק הסוגים הנפוצים, והשאר תחת "עוד סוגים"
-  const [moreSubs, setMoreSubs] = useState(false);
   const allSubs = f.category ? subcategoriesOf(f.category) : [];
   const basicSubs = allSubs.filter((s) => s.basic);
   const showAllSubs = moreSubs || !basicSubs.length || (f.subcategory && !SUB_BY_ID[f.subcategory]?.basic);
@@ -141,6 +142,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
 
   return (
     <Sheet
+      scrollKey={item?.id}
       open={open}
       onClose={onClose}
       title={title}
@@ -163,7 +165,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
               <input className="field" maxLength={80} value={f.name ?? ""} onChange={(e) => set({ name: e.target.value })} placeholder={itemLabel({ ...f, name: null })} disabled={readOnly} />
             </Field>
             {!readOnly && (
-              <button type="button" className={`press flex items-center gap-1.5 text-[14px] ${f.favorite ? "text-crit" : "text-muted"}`} onClick={() => set({ favorite: !f.favorite })}>
+              <button type="button" className={`press flex items-center gap-1.5 text-[14px] py-2.5 pe-3 ${f.favorite ? "text-crit" : "text-muted"}`} onClick={() => set({ favorite: !f.favorite })}>
                 <Heart size={16} fill={f.favorite ? "currentColor" : "none"} /> פריט אהוב
               </button>
             )}
@@ -202,7 +204,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
               <span className="label">מה בדיוק</span>
               <Chips options={subs} value={f.subcategory} onChange={(s) => s && pickSub(s)} />
               {!showAllSubs && basicSubs.length < allSubs.length && (
-                <button type="button" className="text-[13px] text-accent-text font-medium mt-2" onClick={() => setMoreSubs(true)}>
+                <button type="button" className="text-[14px] text-accent-text font-medium mt-1 py-2.5 pe-4" onClick={() => setMoreSubs(true)}>
                   + עוד סוגים
                 </button>
               )}
@@ -212,7 +214,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
             <span className="label">צבע עיקרי</span>
             <ColorSwatches value={f.color} onChange={(c) => set({ color: c })} />
           </div>
-          <details className="group" open={!!f.color2}>
+          <details key={`c2-${item?.id}`} className="group" open={!!f.color2}>
             <summary className="label cursor-pointer list-none">+ צבע משני (לא חובה)</summary>
             <ColorSwatches value={f.color2} onChange={(c) => set({ color2: c })} exclude={f.color} />
           </details>
@@ -221,8 +223,8 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
             <Chips options={PATTERNS} value={f.pattern ?? "solid"} onChange={(p) => set({ pattern: p ?? "solid" })} />
           </div>
 
-          <details className="group">
-            <summary className="label cursor-pointer list-none">+ עוד פרטים: רשמיות, חמימות, גזרה (לא חובה, יש ברירת מחדל לפי הסוג)</summary>
+          <details key={`more-${item?.id}`} className="group">
+            <summary className="label cursor-pointer list-none py-2">+ עוד פרטים: רשמיות, חמימות, גזרה (לא חובה, יש ברירת מחדל לפי הסוג)</summary>
             <div className="space-y-4 mt-2">
               {f.subcategory && (
                 <>
@@ -243,6 +245,16 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
                   <Chips options={FITS} value={f.fit} onChange={(v) => set({ fit: v })} />
                 </div>
               )}
+              {f.material && (
+                <p className="text-[13px] text-muted">
+                  חומר שנשמר בעבר: {MATERIAL_BY_ID[f.material]?.label ?? f.material} (משפיע על ההתאמה למזג האוויר){" "}
+                  {!readOnly && (
+                    <button type="button" className="text-accent-text font-medium py-2" onClick={() => set({ material: null })}>
+                      הסרה
+                    </button>
+                  )}
+                </p>
+              )}
               <div>
                 <span className="label">תגיות</span>
                 <Chips options={TAGS} value={f.tags} onChange={(v) => set({ tags: v })} multi />
@@ -259,7 +271,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
         </fieldset>
         {item?.wear_count > 0 && (
           <p className="text-[13px] text-muted">
-            נלבש {item.wear_count} פעמים{item.last_worn_on ? `, לאחרונה ב-${item.last_worn_on.split("-").reverse().join("/")}` : ""}
+            {item.wear_count === 1 ? "נלבש פעם אחת" : `נלבש ${item.wear_count} פעמים`}{item.last_worn_on ? `, לאחרונה ב-${item.last_worn_on.split("-").reverse().join("/")}` : ""}
           </p>
         )}
       </div>

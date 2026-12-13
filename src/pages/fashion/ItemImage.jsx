@@ -13,7 +13,7 @@ export function ItemImage({ item, className = "", rounded = "rounded-2xl" }) {
   const url = useClothingUrl(item?.image_path);
   if (url) return <img src={url} alt={itemLabel(item)} loading="lazy" className={`object-cover bg-raised ${rounded} ${className}`} />;
   return (
-    <div className={`grid place-items-center ${rounded} ${className}`} style={{ background: swatch(item?.color) }} aria-label={itemLabel(item ?? {})}>
+    <div className={`grid place-items-center ring-1 ring-inset ring-line ${rounded} ${className}`} style={{ background: swatch(item?.color) }} aria-label={itemLabel(item ?? {})}>
       <span className="text-[28px] drop-shadow-sm">{CATEGORY_BY_ID[item?.category]?.icon ?? "👕"}</span>
     </div>
   );
@@ -34,7 +34,7 @@ export function ItemTile({ item, locked, onLock, badge, onClick, dashed }) {
           onClick={onLock}
           aria-pressed={locked}
           aria-label={locked ? "ביטול נעילה" : "לבנות את התלבושת סביב הפריט הזה"}
-          className={`press absolute top-2 end-2 grid place-items-center w-8 h-8 rounded-full ${locked ? "bg-accent text-accent-ink" : "bg-black/45 text-white"}`}
+          className={`press absolute top-1 end-1 grid place-items-center w-10 h-10 rounded-full ${locked ? "bg-accent text-accent-ink" : "bg-black/45 text-white"}`}
         >
           {locked ? <Lock size={15} /> : <LockOpen size={15} />}
         </button>

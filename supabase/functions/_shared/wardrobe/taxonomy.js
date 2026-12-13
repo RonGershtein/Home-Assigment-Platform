@@ -280,10 +280,37 @@ export const subcategoriesOf = (cat) => SUBCATEGORIES.filter((s) => s.cat === ca
 export function itemLabel(item) {
   if (item.name) return item.name
   const sub = SUB_BY_ID[item.subcategory]?.label || CATEGORY_BY_ID[item.category]?.label || 'פריט'
-  const color = COLOR_BY_ID[item.color]?.label
   // "ג׳ינס" + "ג׳ינס כהה" = "ג׳ינס כהה" (בלי כפילות)
-  if (color && item.subcategory === 'jeans' && String(item.color).startsWith('denim')) return color
+  if (item.subcategory === 'jeans' && String(item.color).startsWith('denim')) return COLOR_BY_ID[item.color].label
+  const color = colorWord(item.color, GENDER[item.subcategory])
   return color ? `${sub} ${color}` : sub
+}
+
+// התאמת מין ומספר: "חולצה לבנה", "סנדלים שחורים", "נעליים אלגנטיות שחורות"
+const GENDER = {
+  tshirt: 'f', longsleeve: 'f', warm_top: 'f', shirt: 'f', tank: 'f', casual_shirt: 'f', blouse: 'f', sport_top: 'f',
+  sport_layer: 'f', skirt: 'f', midi_skirt: 'f', dress_casual: 'f', dress_elegant: 'f', knit_dress: 'f', belt: 'f',
+  sneakers: 'fp', sport_shoes: 'fp', dress_shoes: 'fp', flats: 'fp',
+  loafers: 'mp', boots: 'mp', chelsea: 'mp', sandals: 'mp', flip_flops: 'mp', heels: 'mp',
+}
+const INFLECT = {
+  black: ['שחור', 'שחורה', 'שחורים', 'שחורות'],
+  white: ['לבן', 'לבנה', 'לבנים', 'לבנות'],
+  grey: ['אפור', 'אפורה', 'אפורים', 'אפורות'],
+  charcoal: ['אפור כהה', 'אפורה כהה', 'אפורים כהים', 'אפורות כהות'],
+  green: ['ירוק', 'ירוקה', 'ירוקים', 'ירוקות'],
+  blue: ['כחול', 'כחולה', 'כחולים', 'כחולות'],
+  purple: ['סגול', 'סגולה', 'סגולים', 'סגולות'],
+  pink: ['ורוד', 'ורודה', 'ורודים', 'ורודות'],
+  red: ['אדום', 'אדומה', 'אדומים', 'אדומות'],
+  orange: ['כתום', 'כתומה', 'כתומים', 'כתומות'],
+  yellow: ['צהוב', 'צהובה', 'צהובים', 'צהובות'],
+  brown: ['חום', 'חומה', 'חומים', 'חומות'],
+}
+const FORM = { m: 0, f: 1, mp: 2, fp: 3 }
+export function colorWord(color, gender = 'm') {
+  const forms = INFLECT[color]
+  return forms ? forms[FORM[gender] ?? 0] : COLOR_BY_ID[color]?.label
 }
 
 /** ערכי ברירת מחדל לפריט לפי תת-הקטגוריה. */

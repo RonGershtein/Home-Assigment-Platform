@@ -281,3 +281,38 @@ test("תכנון: count=5 לערב של מחר - 5 תלבושות שונות, ע
   assert.equal(keys.size, 5);
   for (const o of r.outfits) assert.ok(!subs(o).includes("flip_flops") && !subs(o).includes("shorts"));
 });
+
+test("עבודה: גם מכנס קצר מחויט חסום כשמכנס קצר למשרד כבוי", () => {
+  for (const seed of ["a", "b", "c", "d"]) {
+    const r = generateOutfits(closet(), { occasion: "work", weather: weather({ min: 26, max: 34 }), today: "2026-12-13", seed, prefs: {} });
+    for (const o of r.outfits) assert.ok(!subs(o).includes("tailored_shorts") && !subs(o).includes("shorts"), subs(o).join());
+  }
+});
+
+test("תכנון: תוכנית לערב שלא אושרה נחשבת 'כנראה נלבשה' גם אם ביום נרשמה תלבושת אחרת", () => {
+  const items = closet();
+  const top = items.find((i) => i.category === "top");
+  const history = [
+    { for_date: "2026-12-12", status: "worn", occasion: "work", item_ids: [] },
+    { for_date: "2026-12-12", status: "suggested", source: "plan", occasion: "dinner", item_ids: [top.id] },
+  ];
+  assert.equal(usageStats(items, history, "2026-12-13").soft.get(top.id), "2026-12-12");
+  // הצעת בוקר רגילה באותו מצב - לא
+  const h2 = [history[0], { ...history[1], source: "app", occasion: "work" }];
+  assert.equal(usageStats(items, h2, "2026-12-13").soft.get(top.id), undefined);
+});
+
+test("שם פריט בהתאמת מין: חולצה לבנה, סנדלים שחורים", async () => {
+  const { itemLabel } = await import("../supabase/functions/_shared/wardrobe/taxonomy.js");
+  assert.equal(itemLabel({ subcategory: "tshirt", color: "white" }), "חולצה קצרה לבנה");
+  assert.equal(itemLabel({ subcategory: "sandals", color: "black" }), "סנדלים שחורים");
+  assert.equal(itemLabel({ subcategory: "sweater", color: "grey" }), "סוודר אפור");
+  assert.equal(itemLabel({ subcategory: "jeans", color: "denim_dark" }), "ג׳ינס כהה");
+});
+
+test("נעילת פריט חם ביום חם: אזהרה", () => {
+  const items = closet();
+  const warm = items.find((i) => i.subcategory === "warm_top" || i.subcategory === "sweater");
+  const r = generateOutfits(items, { occasion: "casual", weather: weather({ min: 27, max: 35 }), today: "2026-12-13", seed: "x", lockedIds: [warm.id] });
+  assert.ok(r.warnings.some((w) => w.includes("חם מדי")), r.warnings.join("|"));
+});

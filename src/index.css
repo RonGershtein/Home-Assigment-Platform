@@ -304,9 +304,13 @@ input[type="date"]::-webkit-date-and-time-value {
   display: none;
 }
 
-.chip {
-  @apply press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-card text-[14px] font-medium text-muted whitespace-nowrap shrink-0;
+/* בשכבת components כדי ש-bg-raised וכו' על אלמנט (למשל בתוך גיליון) יגברו */
+@layer components {
+  .chip {
+    @apply press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-card text-[14px] font-medium text-muted whitespace-nowrap shrink-0;
+  }
 }
+/* נבחר: מחוץ לשכבה, כדי לגבור גם על bg-raised */
 .chip[data-on="true"] {
   @apply bg-fg text-bg;
 }
