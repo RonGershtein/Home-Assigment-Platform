@@ -13,6 +13,7 @@ export function wardrobeSeed() {
     I("w-t8", "top", "longsleeve", "grey"),
     I("w-t9", "top", "casual_shirt", "navy", { pattern: "stripes" }),
     I("w-t10", "top", "sport_top", "black"),
+    I("w-t11", "top", "warm_top", "olive"),
     I("w-l1", "layer", "sweater", "burgundy", { material: "wool" }),
     I("w-l2", "layer", "cardigan", "camel", { material: "knit" }),
     I("w-l3", "layer", "hoodie", "grey"),

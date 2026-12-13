@@ -3,7 +3,7 @@ import { Heart, Loader2, Wand2 } from "lucide-react";
 import Sheet from "../../components/Sheet";
 import { DeleteButton, Field, Segmented } from "../../components/ui";
 import {
-  CATEGORIES, COLORS, FITS, MATERIALS, PATTERNS, SUB_BY_ID, TAGS, PATTERN_BY_ID, defaultsFor, itemLabel, subcategoriesOf, clothingUrl,
+  CATEGORIES, COLORS, FITS, PATTERNS, SUB_BY_ID, TAGS, PATTERN_BY_ID, defaultsFor, itemLabel, subcategoriesOf, clothingUrl,
 } from "../../lib/fashion";
 import { clothesVisionAvailable, recognizeClothing } from "../../lib/clothesVision";
 import { ItemImage } from "./ItemImage";
@@ -104,7 +104,12 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
     const d = defaultsFor(sub);
     set({ subcategory: sub, category: d.category ?? f.category, formality: touched.formality ? f.formality : d.formality, warmth: touched.warmth ? f.warmth : d.warmth });
   };
-  const subs = f.category ? subcategoriesOf(f.category) : [];
+  // תיוג מהיר: רק הסוגים הנפוצים, והשאר תחת "עוד סוגים"
+  const [moreSubs, setMoreSubs] = useState(false);
+  const allSubs = f.category ? subcategoriesOf(f.category) : [];
+  const basicSubs = allSubs.filter((s) => s.basic);
+  const showAllSubs = moreSubs || !basicSubs.length || (f.subcategory && !SUB_BY_ID[f.subcategory]?.basic);
+  const subs = showAllSubs ? allSubs : basicSubs;
   const ready = f.category && f.subcategory && f.color;
   const showFit = ["top", "bottom", "layer", "outer"].includes(f.category);
 
@@ -190,12 +195,17 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
         <fieldset disabled={readOnly} className="space-y-5">
           <div>
             <span className="label">סוג</span>
-            <Chips options={CATEGORIES} value={f.category} onChange={(c) => set({ category: c, subcategory: null })} />
+            <Chips options={CATEGORIES} value={f.category} onChange={(c) => (set({ category: c, subcategory: null }), setMoreSubs(false))} />
           </div>
           {subs.length > 0 && (
             <div>
               <span className="label">מה בדיוק</span>
               <Chips options={subs} value={f.subcategory} onChange={(s) => s && pickSub(s)} />
+              {!showAllSubs && basicSubs.length < allSubs.length && (
+                <button type="button" className="text-[13px] text-accent-text font-medium mt-2" onClick={() => setMoreSubs(true)}>
+                  + עוד סוגים
+                </button>
+              )}
             </div>
           )}
           <div>
@@ -211,8 +221,11 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
             <Chips options={PATTERNS} value={f.pattern ?? "solid"} onChange={(p) => set({ pattern: p ?? "solid" })} />
           </div>
 
-          {f.subcategory && (
-            <>
+          <details className="group">
+            <summary className="label cursor-pointer list-none">+ עוד פרטים: רשמיות, חמימות, גזרה (לא חובה, יש ברירת מחדל לפי הסוג)</summary>
+            <div className="space-y-4 mt-2">
+              {f.subcategory && (
+                <>
               <div>
                 <span className="label">רשמיות (1 = ספורט / בית, 5 = אירוע)</span>
                 <Segmented value={f.formality} onChange={(v) => (set({ formality: v }), setTouched((t) => ({ ...t, formality: true })))} options={LEVELS} />
@@ -221,16 +234,9 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
                 <span className="label">חמימות (1 = קיצי, 5 = חורף כבד)</span>
                 <Segmented value={f.warmth} onChange={(v) => (set({ warmth: v }), setTouched((t) => ({ ...t, warmth: true })))} options={LEVELS} />
               </div>
-            </>
-          )}
+                </>
+              )}
 
-          <details className="group">
-            <summary className="label cursor-pointer list-none">+ עוד פרטים: בד, גזרה, תגיות</summary>
-            <div className="space-y-4 mt-2">
-              <div>
-                <span className="label">בד</span>
-                <Chips options={MATERIALS} value={f.material} onChange={(m) => set({ material: m })} />
-              </div>
               {showFit && (
                 <div>
                   <span className="label">גזרה</span>

@@ -2,7 +2,7 @@
 // מריצים: node scripts/build-clothes-embeddings.mjs  (יוצר src/lib/clothesEmbeddings.json)
 export const SUB_LABELS = {
   tshirt: "a t-shirt", tank: "a tank top", polo: "a polo shirt", shirt: "a dress shirt with buttons", casual_shirt: "a casual button-up shirt",
-  blouse: "a women's blouse", longsleeve: "a long sleeve t-shirt", knit_top: "a thin knit top", crop_top: "a crop top", sport_top: "a sports athletic top",
+  blouse: "a women's blouse", longsleeve: "a thin long sleeve t-shirt", warm_top: "a thick warm long sleeve top", knit_top: "a thin knit top", crop_top: "a crop top", sport_top: "a sports athletic top",
   sweater: "a knitted sweater", cardigan: "a cardigan", sweatshirt: "a crewneck sweatshirt", hoodie: "a hoodie", blazer: "a blazer jacket",
   vest: "a sweater vest", overshirt: "an overshirt shacket", sport_layer: "a zip-up sports jacket",
   light_jacket: "a light jacket", denim_jacket: "a denim jacket", leather_jacket: "a leather jacket", bomber: "a bomber jacket", trench: "a trench coat",
