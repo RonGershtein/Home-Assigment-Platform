@@ -88,7 +88,16 @@ export function usageStats(items, history = [], today) {
   const last = new Map()
   const count60 = new Map()
   const suggested14 = new Map()
+  // "כנראה נלבש": הצעה מיום קודם שלא נדחתה ולא נרשמה במקומה תלבושת אחרת. לא כלל ברזל, רק דחיפה לגיוון
+  const soft = new Map()
+  const wornDays = new Set(history.filter((o) => o.status === 'worn').map((o) => o.for_date))
   for (const it of items) if (it.last_worn_on) last.set(it.id, it.last_worn_on)
+  for (const o of history) {
+    if (o.status !== 'suggested' || !o.for_date || wornDays.has(o.for_date)) continue
+    const age = daysBetween(o.for_date, today)
+    if (age < 1 || age > 14) continue
+    for (const id of o.item_ids || []) if (!soft.get(id) || soft.get(id) < o.for_date) soft.set(id, o.for_date)
+  }
   for (const o of history) {
     if (!o.for_date) continue
     const age = daysBetween(o.for_date, today)
@@ -102,7 +111,7 @@ export function usageStats(items, history = [], today) {
       if (age >= 0 && age <= 60) count60.set(id, (count60.get(id) || 0) + 1)
     }
   }
-  return { last, count60, suggested14 }
+  return { last, count60, suggested14, soft }
 }
 
 // צינון לפי סוג פריט (בימים): כמה זמן "לא נוגעים" בפריט אחרי שנלבש. ג'ינס חוזרים מהר, חולצות ושמלות לא.
@@ -123,6 +132,12 @@ function rotationScore(item, usage, today, catAvg) {
   else if (days === Infinity) s = 1.0
   else if (days >= 21) s = Math.min(1.2, 0.6 + (days - 21) / 30)
   else s = 0.6 * ((days - cd) / Math.max(1, 21 - cd))
+  // הצעה שלא נדחתה: חצי מקנס הצינון (אם היא אחרי הלבישה האחרונה הידועה)
+  const softDay = usage.soft?.get(item.id)
+  if (softDay && (!lastDay || softDay > lastDay)) {
+    const sd = daysBetween(softDay, today)
+    if (sd < cd) s = Math.min(s, 0.5 * (-0.4 - 2.6 * (1 - sd / cd)))
+  }
   const n = usage.count60.get(item.id) || 0
   s += clamp((catAvg - n) * 0.2, -0.8, 0.8)
   // הוצע הרבה לאחרונה ולא נלבש: קנס מתון (מגוון יותר, לפי TrendGen 2026)

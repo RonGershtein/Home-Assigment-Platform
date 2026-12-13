@@ -6,6 +6,9 @@
 Supabase ← SQL Editor ← New query ← להדביק את כל `supabase/schema-7-fashion.sql` ← Run.
 בטוח להריץ שוב. נבדק מקומית: רץ פעמיים בלי שגיאות, וה-RLS נאכף (כל אחד כותב רק לארון שלו, קורא את שניהם).
 
+**לבדוק פעם אחת:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי**.
+כל משתמש מחובר רואה את תמונות הארון של הבית (כמו שאר האפליקציה), אז אסור שזר יוכל להירשם.
+
 ## 2. פונקציית ההתראות (2 דקות, במחשב)
 ```bash
 git fetch origin claude/wardrobe && git checkout claude/wardrobe
@@ -26,7 +29,7 @@ npx supabase functions deploy notify --project-ref nzxtivlplxqudctmnufi
 שתי אפשרויות:
 - **Claude מתייג הכל:** לכתוב "תקטלג" ולמלא פעם אחת את הטופס המאובטח עם מפתח ה-service role של Supabase
   (Project Settings ← API Keys). Claude מוריד את הטיוטות, מסתכל על כל תמונה וכותב סוג / צבע / דוגמה
-  (`npm run wardrobe:catalog pull` / `apply`). אחרי זה רק לעבור על הארון ולתקן מה שצריך.
+  (`SUPABASE_URL=... npm run wardrobe:catalog pull` / `apply`). אחרי זה רק לעבור על הארון ולתקן מה שצריך.
 - **ידני באפליקציה:** הבאנר "X פריטים מחכים לתיוג" ← תור תיוג: סוג ← צבע ← "שמירה והבא".
 
 ## רשות

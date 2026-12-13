@@ -26,6 +26,8 @@ export async function uploadClothingPhoto(userId, file) {
     });
   }
   const blob = await compressImage(file, 1200, 0.85);
+  // רק תמונה שעברה כיווץ מחדש (בלי EXIF / מיקום GPS). אם הדפדפן לא הצליח לפענח - לא מעלים את המקור
+  if (blob === file) throw new Error("לא הצלחנו לעבד את התמונה. נסו לצלם שוב או לבחור תמונה אחרת");
   const path = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
@@ -63,7 +65,8 @@ function flush() {
 
 export function clothingUrl(path) {
   if (!path) return Promise.resolve(null);
-  if (path.startsWith("data:") || path.startsWith("http")) return Promise.resolve(path);
+  if (path.startsWith("data:")) return Promise.resolve(path);
+  if (/^https?:/i.test(path)) return Promise.resolve(null); // רק תמונות מהבאקט שלנו, לא כתובות חיצוניות
   const hit = urlCache.get(path);
   if (hit && hit.expires > Date.now()) return Promise.resolve(hit.url);
   return new Promise((resolve) => {

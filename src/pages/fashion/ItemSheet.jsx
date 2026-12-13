@@ -160,7 +160,7 @@ export default function ItemSheet({ item, open, onClose, onSave, onDelete, readO
           <ItemImage item={f} className="w-28 h-28 shrink-0" />
           <div className="flex-1 min-w-0 space-y-2">
             <Field label="שם (לא חובה)">
-              <input className="field" value={f.name ?? ""} onChange={(e) => set({ name: e.target.value })} placeholder={itemLabel({ ...f, name: null })} disabled={readOnly} />
+              <input className="field" maxLength={80} value={f.name ?? ""} onChange={(e) => set({ name: e.target.value })} placeholder={itemLabel({ ...f, name: null })} disabled={readOnly} />
             </Field>
             {!readOnly && (
               <button type="button" className={`press flex items-center gap-1.5 text-[14px] ${f.favorite ? "text-crit" : "text-muted"}`} onClick={() => set({ favorite: !f.favorite })}>

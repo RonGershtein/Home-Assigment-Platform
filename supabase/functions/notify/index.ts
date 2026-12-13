@@ -250,12 +250,12 @@ async function outfit(subs: Sub[]) {
         handled.push(keyOf(u));
         continue;
       }
-      const { data: items } = await db.from("wardrobe_items").select("*").eq("user_id", u).eq("status", "active");
+      const { data: items } = await db.from("wardrobe_items").select("*").eq("user_id", u).eq("status", "active").limit(600);
       if (!items || items.length < 3) {
         handled.push(keyOf(u));
         continue;
       }
-      const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date").eq("user_id", u).gte("for_date", since);
+      const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date").eq("user_id", u).gte("for_date", since).limit(500);
       // כבר נבחרה / נלבשה תלבושת להיום - לא מציקים
       if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected")) {
         handled.push(keyOf(u));

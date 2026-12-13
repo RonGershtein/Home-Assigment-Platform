@@ -1,7 +1,7 @@
 // קטלוג הארון מחוץ לאפליקציה: מורידים את הפריטים שצולמו ועוד לא תויגו (status=draft),
 // מסתכלים על התמונות (Claude או בן אדם), וכותבים את התיוג בחזרה בבת אחת.
 //
-//   node scripts/wardrobe-catalog.mjs pull [תיקייה]       -> <תיקייה>/<id>.jpg + drafts.json
+//   node scripts/wardrobe-catalog.mjs pull [תיקייה]       -> <תיקייה>/<id>.jpg + drafts.json (ברירת מחדל wardrobe-drafts/, ב-.gitignore)
 //   node scripts/wardrobe-catalog.mjs apply tags.json      -> מעדכן את הפריטים והופך אותם לפעילים
 //   node scripts/wardrobe-catalog.mjs vocab                -> רשימת הסוגים / הצבעים / הדוגמאות המותרים
 //
@@ -11,7 +11,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { COLOR_BY_ID, COLORS, PATTERN_BY_ID, PATTERNS, SUB_BY_ID, SUBCATEGORIES, defaultsFor } from "../supabase/functions/_shared/wardrobe/taxonomy.js";
 
-const URL_ = (process.env.SUPABASE_URL || "https://nzxtivlplxqudctmnufi.supabase.co").replace(/\/$/, "");
+const URL_ = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
 const KEY = process.env.SUPABASE_SERVICE_KEY || "";
 const headers = { apikey: KEY, authorization: `Bearer ${KEY}`, "content-type": "application/json" };
 
@@ -29,11 +29,14 @@ async function pull(dir = "wardrobe-drafts") {
   const out = [];
   for (const d of drafts) {
     const file = `${d.id}.jpg`;
-    if (d.image_path) {
+    // רק נתיב בתיקייה של הבעלים בבאקט (בלי ../ או כתובות אחרות), כי הבקשה יוצאת עם מפתח השירות
+    const safe = typeof d.image_path === "string" && new RegExp(`^${d.user_id}/[A-Za-z0-9._-]+\\.(jpe?g|png|webp)$`).test(d.image_path) && !d.image_path.includes("..");
+    if (d.image_path && !safe) console.warn(`מדלג על נתיב חשוד: ${d.id}`);
+    if (safe) {
       const img = await api(`/storage/v1/object/wardrobe/${d.image_path}`);
       await writeFile(join(dir, file), Buffer.from(await img.arrayBuffer()));
     }
-    out.push({ id: d.id, owner: nameOf.get(d.user_id) ?? d.user_id, file: d.image_path ? file : null, detected_color: d.color, detected_color2: d.color2 });
+    out.push({ id: d.id, owner: nameOf.get(d.user_id) ?? d.user_id, file: safe ? file : null, detected_color: d.color, detected_color2: d.color2 });
   }
   await writeFile(join(dir, "drafts.json"), JSON.stringify(out, null, 2));
   console.log(`${out.length} פריטים לתיוג -> ${dir}/`);
@@ -84,8 +87,8 @@ function vocab() {
 }
 
 const [cmd, arg] = process.argv.slice(2);
-if (cmd !== "vocab" && !KEY) {
-  console.error("חסר SUPABASE_SERVICE_KEY");
+if (cmd !== "vocab" && (!KEY || !URL_)) {
+  console.error("חסרים SUPABASE_URL ו-SUPABASE_SERVICE_KEY");
   process.exit(1);
 }
 const run = { pull: () => pull(arg), apply: () => apply(arg), vocab }[cmd];

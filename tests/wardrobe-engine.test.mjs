@@ -211,3 +211,17 @@ test("צינון לא גובר על מזג האוויר: בקור לא גופי�
     assert.ok(!subs(o).some((s) => ["tank", "crop_top", "shorts", "skirt"].includes(s)), subs(o).join(","));
   }
 });
+
+test("הצעת בוקר שלא נדחתה נחשבת 'כנראה נלבשה' (דחיפה לגיוון, לא חסימה)", () => {
+  const items = closet();
+  const base = { occasion: "casual", weather: weather({ min: 17, max: 24 }), today: "2026-12-13", seed: "soft" };
+  const first = generateOutfits(items, base).outfits[0];
+  const top = first.items.find((i) => i.category === "top").id;
+  const history = [{ for_date: "2026-12-12", item_ids: first.items.map((i) => i.id), status: "suggested" }];
+  const next = generateOutfits(items, { ...base, history }).outfits[0];
+  assert.notEqual(next.items.find((i) => i.category === "top").id, top);
+  // יום שבו נרשמה תלבושת אחרת: ההצעה לא נחשבת
+  const worn = [...history, { for_date: "2026-12-12", item_ids: ["w-t9"], status: "worn" }];
+  const r = generateOutfits(items, { ...base, history: worn });
+  assert.ok(r.outfits.length);
+});

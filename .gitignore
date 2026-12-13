@@ -6,3 +6,6 @@ dist
 # הנתונים האמיתיים מ-Base44 - לא נכנסים ל-git
 data/
 .env*
+
+# תמונות ארון שהורדו לקטלוג (scripts/wardrobe-catalog.mjs)
+wardrobe-drafts/

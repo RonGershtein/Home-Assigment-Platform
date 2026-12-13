@@ -32,16 +32,18 @@ export default function ClosetTab({ me, owners, nameOf, allItems, allOutfits, it
     if (!files.length) return;
     setUploading(files.length);
     const ids = [];
+    let failed = 0;
     for (const file of files) {
       try {
         const [path, colors] = await Promise.all([uploadClothingPhoto(me, file), detectColors(file).catch(() => null)]);
         const row = await itemsApi.create({ user_id: me, image_path: path, status: "draft", pattern: "solid", color: colors?.color ?? null, color2: colors?.color2 ?? null });
         if (row?.id) ids.push(row.id);
       } catch {
-        /* useTable מציג את השגיאה */
+        failed++;
       }
       setUploading((n) => n - 1);
     }
+    if (failed) toast.error(failed === 1 ? "תמונה אחת לא עלתה. נסו לצלם אותה שוב" : `${failed} תמונות לא עלו. נסו לצלם אותן שוב`);
     if (ids.length) {
       toast.success(ids.length === 1 ? "הפריט עלה. עכשיו כמה נגיעות לתיוג" : `${ids.length} פריטים עלו. מתייגים אחד-אחד`);
       setQueue({ ids, index: 0 });
