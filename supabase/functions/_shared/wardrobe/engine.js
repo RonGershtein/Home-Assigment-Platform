@@ -365,7 +365,10 @@ function comboScore(pieces, ctx) {
   parts.items = pieces.reduce((s, p) => s + p.score, 0) / pieces.length
   // רוטציה: סכום (לא ממוצע), כדי שפריט שנלבש לפני יומיים לא "יתחבא" בין שאר הפריטים.
   // בשכבות ומעילים (אופציונליים) רק הקנס נספר, אחרת המנוע היה מוסיף שכבה רק כי היא "לא נלבשה"
-  parts.rotation = pieces.reduce((s, p) => s + (p.slot === 'layer' || p.slot === 'outer' ? Math.min(0, p.rot) : p.rot), 0)
+  // הבונוס החיובי מוגבל (0.5 לפריט) כדי שפריט "שלא נלבש" לא ינצח התאמה למזג האוויר; הקנס לא מוגבל
+  parts.rotation = pieces.reduce((s, p) => s + (p.slot === 'layer' || p.slot === 'outer' ? Math.min(0, p.rot) : Math.min(0.5, p.rot)), 0)
+  // אי-התאמה של פריט בודד (חום, חומר, רשמיות) נספרת במלואה ולא נבלעת בממוצע
+  parts.misfit = pieces.reduce((s, p) => s + Math.min(0, p.score + 1), 0)
 
   // בידוד מול טמפרטורה
   const clo = BASE_CLO + pieces.reduce((s, p) => s + p.clo, 0)
@@ -515,9 +518,11 @@ export function generateOutfits(items, ctx = {}) {
     // באימון: פריט רגיל (טי-שירט, סניקרס) רק כשאין בארון פריט ספורט לאותו חלק
     if (occ.sport && list.some((p) => SUB_BY_ID[p.item.subcategory]?.sport)) list = list.filter((p) => SUB_BY_ID[p.item.subcategory]?.sport || !WORKOUT_OK.has(p.item.subcategory))
     // צינון קשיח לחולצות, שמלות ומכנסיים: אם יש מספיק פריטים "נחים", לא מציעים את מה שנלבש ממש עכשיו
+    // "נח" = לא נלבש בתקופת הצינון *וגם* מתאים למזג האוויר ולאירוע (לא גופייה בקור רק כי היא לא נלבשה)
     if (slot === 'top' || slot === 'onepiece' || slot === 'bottom') {
-      const rested = list.filter((p) => !(p.days < cooldownOf(p.item)))
-      if (rested.length >= 2 || (rested.length >= 1 && slot === 'onepiece')) list = rested
+      const bestFit = Math.max(...list.map((p) => p.score))
+      const rested = list.filter((p) => !(p.days < cooldownOf(p.item)) && p.score >= bestFit - 1.5)
+      if (rested.length >= 1) list = rested
     }
     return list.slice().sort((a, b) => b.score + b.rot + b.noise - (a.score + a.rot + a.noise)).slice(0, K[slot])
   }
@@ -589,7 +594,15 @@ export function generateOutfits(items, ctx = {}) {
   }
 
   if (temps.known !== false && first.clo - first.target < -0.4 && temps.main < 20)
-    warnings.push(lockedBySlot.top || lockedBySlot.bottom || lockedBySlot.onepiece ? 'התלבושת קלילה מדי למזג האוויר, אולי בלי הנעילה?' : 'חסר בארון פריט חם מספיק למזג האוויר הזה (סוודר / ז׳קט / מעיל)')
+    warnings.push(
+      lockedBySlot.top || lockedBySlot.bottom || lockedBySlot.onepiece
+        ? 'התלבושת קלילה מדי למזג האוויר, אולי בלי הנעילה?'
+        : first.pieces.some((p) => p.slot === 'layer') && first.pieces.some((p) => p.slot === 'outer')
+          ? 'קר מאוד: גם עם השכבות כדאי צעיף, כפפות וגופייה תרמית'
+          : scored.some((p) => (p.slot === 'layer' || p.slot === 'outer') && p.clo >= 0.3)
+          ? 'התלבושת קלילה למזג האוויר, כדאי להוסיף שכבה חמה'
+          : 'חסר בארון פריט חם מספיק למזג האוויר הזה (סוודר / ז׳קט / מעיל)'
+    )
   else if (temps.known !== false && first.clo - first.target > 0.45 && locked.size)
     warnings.push('הפריט הנעול חם מדי למזג האוויר של היום')
   if (temps.known !== false)

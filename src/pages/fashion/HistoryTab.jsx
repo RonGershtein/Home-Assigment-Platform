@@ -15,8 +15,8 @@ export default function HistoryTab({ outfits, items, outfitsApi, itemsApi }) {
   // מחיקה מההיסטוריה מחזירה גם את מוני הלבישה של הפריטים (בשביל הרוטציה)
   const removeWorn = async (o) => {
     try {
-      await unwearItems(o, o.item_ids ?? [], { outfits, items, itemsApi });
       await outfitsApi.remove(o.id);
+      await unwearItems(o, o.item_ids ?? [], { outfits, items, itemsApi });
     } catch {
       /* useTable כבר הציג שגיאה */
     }

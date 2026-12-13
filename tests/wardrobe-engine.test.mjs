@@ -191,3 +191,23 @@ test("בלי תחזית שעתית: אין undefined בנימוקים", () => {
   const r = generateOutfits(closet(), { occasion: "work", weather: w, today: "2026-12-13", seed: "nh" });
   for (const o of r.outfits) assert.ok(!o.reasons.join(" ").includes("undefined"), o.reasons.join(" | "));
 });
+
+test("צינון לא גובר על מזג האוויר: בקור לא גופייה / מכנס קצר רק כי הם 'נחים'", () => {
+  const I = (id, category, subcategory, color, x = {}) => ({ id, category, subcategory, color, status: "active", pattern: "solid", ...x });
+  const items = [
+    I("t1", "top", "longsleeve", "grey", { last_worn_on: "2026-12-12" }),
+    I("t2", "top", "shirt", "white", { last_worn_on: "2026-12-11" }),
+    I("t3", "top", "tank", "black"),
+    I("t4", "top", "crop_top", "pink"),
+    I("b1", "bottom", "chinos", "beige", { last_worn_on: "2026-12-12" }),
+    I("b2", "bottom", "shorts", "navy"),
+    I("b3", "bottom", "skirt", "black"),
+    I("s1", "shoes", "sneakers", "white"),
+    I("l1", "layer", "sweater", "navy"),
+    I("o1", "outer", "coat", "camel"),
+  ];
+  for (const seed of ["a", "b", "c"]) {
+    const o = generateOutfits(items, { occasion: "casual", weather: weather({ min: 2, max: 9 }), today: "2026-12-13", seed }).outfits[0];
+    assert.ok(!subs(o).some((s) => ["tank", "crop_top", "shorts", "skirt"].includes(s)), subs(o).join(","));
+  }
+});

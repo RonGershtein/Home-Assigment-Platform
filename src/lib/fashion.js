@@ -115,9 +115,10 @@ export async function wearOutfit({ outfit, existingId, occasion, weather, userId
   const row = { for_date: day, occasion, item_ids: ids, extra_item_id: outfit.extra?.item.id ?? null, status: "worn", reasons: outfit.reasons, weather: weather ? slimWeather(weather) : null };
   // החלפת תלבושת שכבר נרשמה: הפריטים שירדו ממנה לא נחשבים כנלבשו היום
   const old = existingId && outfits.find((o) => o.id === existingId);
-  if (old?.status === "worn") await unwearItems(old, (old.item_ids ?? []).filter((id) => !ids.includes(id)), { outfits, items, itemsApi });
+  // קודם התלבושת, ורק אחריה המונים: אם השמירה נכשלה, המונים לא זזים
   if (existingId) await outfitsApi.update(existingId, row);
   else await outfitsApi.create({ ...row, user_id: userId, source: "app" });
+  if (old?.status === "worn") await unwearItems(old, (old.item_ids ?? []).filter((id) => !ids.includes(id)), { outfits, items, itemsApi });
   for (const id of ids) {
     const it = items.find((x) => x.id === id);
     if (!it || it.last_worn_on === day) continue;
