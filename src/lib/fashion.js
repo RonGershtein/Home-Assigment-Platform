@@ -109,16 +109,37 @@ export const saveProfile = (userId, patch) => table("fashion_profiles").upsert({
  * רושם שהתלבושת נלבשה היום: מעדכן/יוצר את רשומת התלבושת, ומעדכן לכל פריט מונה ותאריך אחרון.
  * outfitsApi / itemsApi = הפעולות מ-useTable (כדי שהמסך יתעדכן מיד).
  */
-export async function wearOutfit({ outfit, existingId, occasion, weather, userId, outfitsApi, itemsApi, items }) {
+export async function wearOutfit({ outfit, existingId, occasion, weather, userId, outfitsApi, itemsApi, items, outfits = [] }) {
   const day = todayStr();
   const ids = outfit.items.map((i) => i.id);
   const row = { for_date: day, occasion, item_ids: ids, extra_item_id: outfit.extra?.item.id ?? null, status: "worn", reasons: outfit.reasons, weather: weather ? slimWeather(weather) : null };
+  // החלפת תלבושת שכבר נרשמה: הפריטים שירדו ממנה לא נחשבים כנלבשו היום
+  const old = existingId && outfits.find((o) => o.id === existingId);
+  if (old?.status === "worn") await unwearItems(old, (old.item_ids ?? []).filter((id) => !ids.includes(id)), { outfits, items, itemsApi });
   if (existingId) await outfitsApi.update(existingId, row);
   else await outfitsApi.create({ ...row, user_id: userId, source: "app" });
   for (const id of ids) {
     const it = items.find((x) => x.id === id);
     if (!it || it.last_worn_on === day) continue;
     await itemsApi.update(id, { wear_count: (it.wear_count ?? 0) + 1, last_worn_on: day });
+  }
+}
+
+/** ביטול "נלבש" לפריטים של תלבושת (החלפה או מחיקה מההיסטוריה): מונה -1 ותאריך הלבישה הקודם. */
+export async function unwearItems(outfit, ids, { outfits, items, itemsApi }) {
+  for (const id of ids) {
+    const it = items.find((x) => x.id === id);
+    if (!it) continue;
+    const patch = { wear_count: Math.max(0, (it.wear_count ?? 0) - 1) };
+    if (it.last_worn_on === outfit.for_date) {
+      const prev = outfits
+        .filter((o) => o.id !== outfit.id && o.status === "worn" && o.item_ids?.includes(id) && o.for_date <= outfit.for_date)
+        .map((o) => o.for_date)
+        .sort()
+        .pop();
+      patch.last_worn_on = prev ?? null;
+    }
+    await itemsApi.update(id, patch);
   }
 }
 

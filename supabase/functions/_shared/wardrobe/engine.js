@@ -132,6 +132,8 @@ function rotationScore(item, usage, today, catAvg) {
 
 // ---------- סינון לפי אירוע ----------
 
+// פריטים רגילים שאפשר להתאמן בהם כשאין ספורטיביים (עם קנס קטן)
+const WORKOUT_OK = new Set(['tshirt', 'tank', 'shorts', 'sneakers'])
 const SPORT_LAYERS = new Set(['hoodie', 'sweatshirt', 'sport_layer'])
 const SPORT_OUTERS = new Set(['windbreaker', 'puffer', 'light_jacket'])
 
@@ -141,7 +143,7 @@ export function allowedFor(item, occ) {
   if (!slot) return false
   if (occ.sport) {
     if (slot === 'onepiece') return false
-    if (slot === 'top' || slot === 'bottom' || slot === 'shoes') return !!sub?.sport
+    if (slot === 'top' || slot === 'bottom' || slot === 'shoes') return !!sub?.sport || WORKOUT_OK.has(item.subcategory)
     if (slot === 'layer') return !!sub?.sport || SPORT_LAYERS.has(item.subcategory)
     if (slot === 'outer') return !!sub?.sport || SPORT_OUTERS.has(item.subcategory)
   }
@@ -221,6 +223,7 @@ function itemScore(item, ctx) {
   if (occ.id === 'work' && item.pattern === 'graphic') s -= 1
   // פריטי ספורט מחוץ לאימון (נעלי ריצה עם צ'ינו): מותר, אבל לא עדיף
   if (!occ.sport && sub.sport) s -= 0.7
+  if (occ.sport && !sub.sport && (slot === 'top' || slot === 'bottom' || slot === 'shoes')) s -= 0.8
   return { score: s, trendWhy: tr.why, trend: tr.score }
 }
 
@@ -338,7 +341,8 @@ function pairKey(a, b) {
 export function pairAffinity(history, today) {
   const map = new Map()
   for (const o of history) {
-    const w = o.status === 'worn' ? 1 : o.status === 'rejected' ? -0.7 : 0
+    // לבישה = אישור עדין בלבד (אחרת המנוע "מתאהב" בצירוף וחוזר עליו); דחייה = קנס
+    const w = o.status === 'worn' ? 0.3 : o.status === 'rejected' ? -0.7 : 0
     if (!w || !o.for_date) continue
     const decay = Math.pow(0.5, Math.max(0, daysBetween(o.for_date, today)) / 60)
     const ids = o.item_ids || []
@@ -357,8 +361,11 @@ const signature = (it) => `${it.subcategory}:${it.color}`
 function comboScore(pieces, ctx) {
   const { temps, occ, affinity, recent, trends, trendWeight } = ctx
   const parts = {}
-  // ממוצע ציוני הפריטים (כולל רוטציה)
-  parts.items = pieces.reduce((s, p) => s + p.score + p.rot, 0) / pieces.length
+  // ממוצע ציוני הפריטים
+  parts.items = pieces.reduce((s, p) => s + p.score, 0) / pieces.length
+  // רוטציה: סכום (לא ממוצע), כדי שפריט שנלבש לפני יומיים לא "יתחבא" בין שאר הפריטים.
+  // בשכבות ומעילים (אופציונליים) רק הקנס נספר, אחרת המנוע היה מוסיף שכבה רק כי היא "לא נלבשה"
+  parts.rotation = pieces.reduce((s, p) => s + (p.slot === 'layer' || p.slot === 'outer' ? Math.min(0, p.rot) : p.rot), 0)
 
   // בידוד מול טמפרטורה
   const clo = BASE_CLO + pieces.reduce((s, p) => s + p.clo, 0)
@@ -412,7 +419,7 @@ function comboScore(pieces, ctx) {
   // למידה מאישורים / דחיות
   let aff = 0
   for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) aff += affinity.get(pairKey(pieces[i].item.id, pieces[j].item.id)) || 0
-  parts.feedback = clamp(aff * 0.6, -1.5, 1.5)
+  parts.feedback = clamp(aff * 0.6, -1.5, 0.4)
 
   // חידוש: לא לחזור על תלבושת (או על "אותו לוק" עם פריטים זהים) מהשבועות האחרונים
   const ids = new Set(pieces.filter((p) => p.slot !== 'shoes' && p.slot !== 'outer').map((p) => p.item.id))
@@ -467,7 +474,7 @@ export function generateOutfits(items, ctx = {}) {
   // תיקון אישי ("קר לי" / "חם לי", ±°C) ולאימון: מתלבשים כאילו חם יותר (גוף בתנועה)
   const shift = (Number(ctx.prefs?.tempOffset) || 0) + (occ.sport ? 8 : 0)
   const raw = windowTemps(ctx.weather, win.window)
-  const temps = { ...raw, main: raw.main + shift, low: raw.low + shift, high: raw.high + shift, uv: ctx.weather?.uv ?? null }
+  const temps = { ...raw, main: raw.main + shift, low: raw.low + shift, high: raw.high + shift, uv: ctx.weather?.uv ?? null, shift }
   const rainy = isRainy(ctx.weather, temps.rain)
   const prefs = ctx.prefs || {}
   const trends = ctx.trends || seasonFor(new Date(dayNum(today) * 86400000))
@@ -504,7 +511,15 @@ export function generateOutfits(items, ctx = {}) {
   for (const p of scored) if (locked.has(p.item.id)) lockedBySlot[p.slot] = p
   const cands = (slot) => {
     if (lockedBySlot[slot]) return [lockedBySlot[slot]]
-    return (bySlot[slot] || []).slice().sort((a, b) => b.score + b.rot + b.noise - (a.score + a.rot + a.noise)).slice(0, K[slot])
+    let list = bySlot[slot] || []
+    // באימון: פריט רגיל (טי-שירט, סניקרס) רק כשאין בארון פריט ספורט לאותו חלק
+    if (occ.sport && list.some((p) => SUB_BY_ID[p.item.subcategory]?.sport)) list = list.filter((p) => SUB_BY_ID[p.item.subcategory]?.sport || !WORKOUT_OK.has(p.item.subcategory))
+    // צינון קשיח לחולצות, שמלות ומכנסיים: אם יש מספיק פריטים "נחים", לא מציעים את מה שנלבש ממש עכשיו
+    if (slot === 'top' || slot === 'onepiece' || slot === 'bottom') {
+      const rested = list.filter((p) => !(p.days < cooldownOf(p.item)))
+      if (rested.length >= 2 || (rested.length >= 1 && slot === 'onepiece')) list = rested
+    }
+    return list.slice().sort((a, b) => b.score + b.rot + b.noise - (a.score + a.rot + a.noise)).slice(0, K[slot])
   }
 
   // תלבושות אחרונות לחישוב חידוש
@@ -552,8 +567,8 @@ export function generateOutfits(items, ctx = {}) {
 
   // בחירה: דגימה משוקללת מבין הטובים (גיוון בין לחיצות "משהו אחר"), ואז חלופות שונות
   const best = valid[0].score
-  const top6 = valid.slice(0, 6)
-  const weights = top6.map((c) => Math.exp((c.score - best) / 0.6))
+  const top6 = valid.slice(0, 6).filter((c) => c.score >= best - 1)
+  const weights = top6.map((c) => Math.exp((c.score - best) / 0.35))
   let r = rng() * weights.reduce((a, b) => a + b, 0)
   let first = top6[0]
   for (let i = 0; i < top6.length; i++) {
@@ -573,6 +588,14 @@ export function generateOutfits(items, ctx = {}) {
     if (chosen.every((x) => ids.filter((id) => mainIds(x).includes(id)).length <= Math.max(0, ids.length - 2))) chosen.push(c)
   }
 
+  if (temps.known !== false && first.clo - first.target < -0.4 && temps.main < 20)
+    warnings.push(lockedBySlot.top || lockedBySlot.bottom || lockedBySlot.onepiece ? 'התלבושת קלילה מדי למזג האוויר, אולי בלי הנעילה?' : 'חסר בארון פריט חם מספיק למזג האוויר הזה (סוודר / ז׳קט / מעיל)')
+  else if (temps.known !== false && first.clo - first.target > 0.45 && locked.size)
+    warnings.push('הפריט הנעול חם מדי למזג האוויר של היום')
+  if (temps.known !== false)
+    for (const p of first.pieces)
+      if (locked.has(p.item.id) && SUB_BY_ID[p.item.subcategory]?.minT != null && temps.main < SUB_BY_ID[p.item.subcategory].minT - 3)
+        warnings.push(`${itemLabel(p.item)} קליל מדי ל-${Math.round(temps.main - (temps.shift || 0))}°`)
   const outfits = chosen.map((c) => finish(c, { scored, temps, occ, win, rainy, trends, today, hasHistory: usage.last.size > 0 }))
   return { outfits, warnings, temps, trends, occasion: occ.id }
 }
@@ -581,9 +604,9 @@ export function generateOutfits(items, ctx = {}) {
 
 const SLOT_ORDER = { outer: 0, layer: 1, top: 2, onepiece: 2, bottom: 3, shoes: 4 }
 const TREND_WHY = {
-  color: (it, tr) => `${COLOR_BY_ID[it.color]?.label} הוא מהצבעים החמים של ${tr.label}`,
-  pattern: (it, tr) => `${PATTERN_BY_ID[it.pattern]?.label} באופנה ב${tr.label}`,
-  sub: (it, tr) => `${SUB_BY_ID[it.subcategory]?.label} הוא פריט מוביל ב${tr.label}`,
+  color: (it, tr) => `${COLOR_BY_ID[it.color]?.label}: מהצבעים הבולטים של ${tr.label}`,
+  pattern: (it, tr) => `${PATTERN_BY_ID[it.pattern]?.label}: באופנה ב${tr.label}`,
+  sub: (it, tr) => `${SUB_BY_ID[it.subcategory]?.label}: מהפריטים המובילים של ${tr.label}`,
   material: (it, tr) => `טקסטורה שבאופנה ב${tr.label}`,
   fit: (it, tr) => `גזרה שבאופנה ב${tr.label}`,
   tags: (it, tr) => `באופנה ב${tr.label}`,
@@ -596,7 +619,9 @@ function finish(c, { scored, temps, occ, win, rainy, trends, hasHistory }) {
   const reasons = []
 
   // מזג אוויר
-  const T = Math.round(temps.main)
+  // לתצוגה: הטמפרטורה האמיתית (בלי התיקון האישי / תוספת האימון)
+  const shown = (t) => Math.round(t - (temps.shift || 0))
+  const T = shown(temps.main)
   const top = pieces.find((p) => p.slot === 'top')
   const bottom = pieces.find((p) => p.slot === 'bottom')
   const layer = pieces.find((p) => p.slot === 'layer')
@@ -622,21 +647,24 @@ function finish(c, { scored, temps, occ, win, rainy, trends, hasHistory }) {
         .sort((a, b) => b.fit - a.fit)
       if (options[0]) {
         const when = temps.lowHour != null && temps.lowHour < 12 ? `בבוקר (${hh(temps.lowHour)})` : temps.lowHour != null ? `בערב (${hh(temps.lowHour)})` : 'בקצוות היום'
-        extra = { item: options[0].p.item, reason: `${when} מורגש ${Math.round(temps.low)}°, כדאי לקחת ${verb(options[0].p.item)}` }
+        extra = { item: options[0].p.item, reason: `${when} מורגש ${shown(temps.low)}°, כדאי לקחת ${verb(options[0].p.item)}` }
       }
     } else if (occ.id === 'work' && temps.main >= 26 && !layer && !outer) {
       const light = scored.filter((p) => p.slot === 'layer' && p.clo <= 0.3 && !inOutfit.has(p.item.id)).sort((a, b) => b.score + b.rot - (a.score + a.rot))[0]
       if (light) extra = { item: light.item, reason: `למשרד הממוזג: ${verb(light.item)} בתיק` }
     }
     if ((layer || outer) && temps.high - temps.main >= 5) {
-      reasons.push(`בשעה ${hh(temps.highHour)} כבר ${Math.round(temps.high)}°, אפשר להוריד את ה${layer ? 'שכבה' : 'מעיל'}`)
+      const at = temps.highHour != null ? `בשעה ${hh(temps.highHour)}` : 'בצהריים'
+      reasons.push(`${at} כבר ${shown(temps.high)}°, אפשר להוריד את ה${layer ? 'שכבה' : 'מעיל'}`)
     }
   }
 
   if (c.colorNote) reasons.push(c.colorNote)
   if (c.patternNote) reasons.push(c.patternNote)
   if (temps.uv >= 8 && !occ.evening) reasons.push(`UV גבוה (${temps.uv}), משקפי שמש וכובע`)
-  if (rainy) reasons.push(`צפוי גשם (${temps.rain}%), נעליים סגורות${outer ? ' ומעיל' : ''}, ולא לשכוח מטרייה`)
+  const shoesP = pieces.find((p) => p.slot === 'shoes')
+  const closed = shoesP && !OPEN_SHOES.has(shoesP.item.subcategory)
+  if (rainy) reasons.push(`צפוי גשם (${temps.rain}%)${closed ? ', נעליים סגורות' : ''}${outer ? ' ומעיל' : ''}, ולא לשכוח מטרייה`)
 
   // רוטציה: הפריט שהכי הרבה זמן לא נלבש
   const forgotten = pieces.filter((p) => p.slot !== 'shoes').sort((a, b) => (b.days === Infinity ? 1e9 : b.days) - (a.days === Infinity ? 1e9 : a.days))[0]

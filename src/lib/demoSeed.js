@@ -3,6 +3,14 @@ import { DEFAULT_TX_CATEGORIES } from "./catalog";
 import { toDayStr } from "./format";
 import { wardrobeSeed } from "./wardrobeSeed";
 
+// תלבושות הדגמה שנלבשו: [לפני כמה ימים, אירוע, פריטים]
+const DEMO_WORN = [
+  [1, "work", ["w-t6", "w-b3", "w-s2"]],
+  [2, "work", ["w-t1", "w-l2", "w-b1", "w-s1"]],
+  [4, "casual", ["w-t3", "w-b1", "w-s1"]],
+  [6, "dinner", ["w-t9", "w-l1", "w-b4", "w-s3"]],
+];
+
 const id = () => crypto.randomUUID();
 const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
 const day = (offset) => toDayStr(new Date(Date.now() + offset * 86_400_000));
@@ -89,12 +97,11 @@ export function demoSeed() {
     tx_categories: txCategories,
     transactions: tx.map((t, i) => ({ id: id(), created_at: ago(i), ...t })),
     // אופנה: ארון הדגמה, כמה תלבושות שנלבשו (לרוטציה ולתמונת המצב), וכמה פריטים של "בן/בת הזוג"
-    wardrobe_items: wardrobeSeed().map((w, i) => ({ created_at: ago(30 - (i % 20)), wear_count: 0, last_worn_on: null, favorite: false, notes: "", ...w })),
-    outfits: [
-      [1, "work", ["w-t6", "w-b3", "w-s2"]],
-      [2, "work", ["w-t1", "w-l2", "w-b1", "w-s1"]],
-      [4, "casual", ["w-t3", "w-b1", "w-s1"]],
-      [6, "dinner", ["w-t9", "w-l1", "w-b4", "w-s3"]],
-    ].map(([d, occasion, item_ids]) => ({ id: id(), user_id: "demo", for_date: day(-d), occasion, item_ids, status: "worn", source: "app", reasons: [], created_at: ago(d) })),
+    wardrobe_items: wardrobeSeed().map((w, i) => {
+      // מונה ותאריך לבישה תואמים לתלבושות ההדגמה
+      const hits = DEMO_WORN.filter(([, , ids]) => ids.includes(w.id));
+      return { created_at: ago(30 - (i % 20)), wear_count: hits.length, last_worn_on: hits.length ? day(-Math.min(...hits.map(([d]) => d))) : null, favorite: false, notes: "", ...w };
+    }),
+    outfits: DEMO_WORN.map(([d, occasion, item_ids]) => ({ id: id(), user_id: "demo", for_date: day(-d), occasion, item_ids, status: "worn", source: "app", reasons: [], created_at: ago(d) })),
   };
 }

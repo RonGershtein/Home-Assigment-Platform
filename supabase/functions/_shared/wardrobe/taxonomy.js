@@ -279,6 +279,8 @@ export function itemLabel(item) {
   if (item.name) return item.name
   const sub = SUB_BY_ID[item.subcategory]?.label || CATEGORY_BY_ID[item.category]?.label || 'פריט'
   const color = COLOR_BY_ID[item.color]?.label
+  // "ג׳ינס" + "ג׳ינס כהה" = "ג׳ינס כהה" (בלי כפילות)
+  if (color && item.subcategory === 'jeans' && String(item.color).startsWith('denim')) return color
   return color ? `${sub} ${color}` : sub
 }
 

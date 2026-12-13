@@ -90,7 +90,7 @@ export function windowTemps(weather, window = [8, 20]) {
     const hi = weather.feelsMax ?? weather.tempMax
     const lo = weather.feelsMin ?? weather.tempMin
     const evening = from >= 17
-    return { main: evening ? lo + (hi - lo) * 0.3 : lo + (hi - lo) * 0.6, low: lo, high: hi, rain: weather.rainProb ?? 0, wind: 0, humidity: 50, known: true }
+    return { main: evening ? lo + (hi - lo) * 0.3 : lo + (hi - lo) * 0.6, low: lo, high: hi, rain: weather.rainProb ?? 0, wind: 0, humidity: 50, lowHour: evening ? to : from, highHour: evening ? from : 14, known: true }
   }
   const feels = hrs.map((h) => h.feels)
   const low = Math.min(...feels)

@@ -62,7 +62,6 @@ export default function Fashion({ user }) {
         <>
           {tab === "today" && (
             <TodayTab
-              key={profile.updated_at ?? "p"}
               me={me}
               items={myItems}
               outfits={myOutfits}
@@ -74,7 +73,7 @@ export default function Fashion({ user }) {
             />
           )}
           {tab === "closet" && <ClosetTab me={me} owners={owners} nameOf={nameOf} allItems={items.rows} allOutfits={outfits.rows} itemsApi={items} />}
-          {tab === "history" && <HistoryTab outfits={myOutfits} items={myItems} outfitsApi={outfits} />}
+          {tab === "history" && <HistoryTab outfits={myOutfits} items={myItems} outfitsApi={outfits} itemsApi={items} />}
         </>
       )}
       <PrefsSheet open={prefsOpen} onClose={() => setPrefsOpen(false)} profile={profile} save={save} />

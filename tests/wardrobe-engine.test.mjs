@@ -159,3 +159,35 @@ test("occasionForDay: ברירת מחדל ומפתחות מחרוזת מ-jsonb",
   assert.equal(occasionForDay("2026-12-13", { 0: "none" }), "none");
   assert.equal(occasionForDay("2026-12-15", { "2": "meeting" }), "meeting");
 });
+
+test("תאומים: אחרי שחולצה לבנה נלבשה אתמול, מוצעת התאומה שלה ולא היא", () => {
+  const items = closet().filter((i) => ["w-t1", "w-t2", "w-t3", "w-b1", "w-b3", "w-s1", "w-s2"].includes(i.id));
+  const history = [
+    { for_date: "2026-12-12", item_ids: ["w-t1", "w-b1", "w-s1"], status: "worn" },
+    { for_date: "2026-12-11", item_ids: ["w-t3", "w-b3", "w-s2"], status: "worn" },
+  ];
+  for (const seed of ["a", "b", "c", "d"]) {
+    const o = generateOutfits(items, { occasion: "casual", weather: weather({ min: 20, max: 27 }), today: "2026-12-13", history, seed }).outfits[0];
+    assert.equal(o.items.find((i) => i.category === "top").id, "w-t2", seed);
+  }
+});
+
+test("אזהרה כשאין בארון פריט חם מספיק", () => {
+  const items = [
+    { id: "d1", category: "onepiece", subcategory: "dress_elegant", color: "black", status: "active" },
+    { id: "s1", category: "shoes", subcategory: "heels", color: "black", status: "active" },
+  ];
+  const r = generateOutfits(items, { occasion: "dinner", weather: weather({ min: 4, max: 10 }), today: "2026-12-13" });
+  assert.ok(r.warnings.some((w) => w.includes("חם")), r.warnings.join(" | "));
+});
+
+test("הטמפרטורה בנימוקים היא האמיתית, בלי תוספת האימון והתיקון האישי", () => {
+  const r = generateOutfits(closet(), { occasion: "workout", weather: weather({ min: 20, max: 20 }), today: "2026-12-13", prefs: { tempOffset: 3 } });
+  assert.ok(r.outfits[0].reasons[0].startsWith("20°"), r.outfits[0].reasons[0]);
+});
+
+test("בלי תחזית שעתית: אין undefined בנימוקים", () => {
+  const w = { ...weather({ min: 12, max: 26 }), hours: [] };
+  const r = generateOutfits(closet(), { occasion: "work", weather: w, today: "2026-12-13", seed: "nh" });
+  for (const o of r.outfits) assert.ok(!o.reasons.join(" ").includes("undefined"), o.reasons.join(" | "));
+});

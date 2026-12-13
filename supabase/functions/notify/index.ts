@@ -238,22 +238,36 @@ async function outfit(subs: Sub[]) {
   const pending = new Set(await fresh(users.map(keyOf)));
   const since = israelDay(-60);
   let total = 0;
+  // נרשמים ב-notify_log רק מי שטופל (נשלח או דילוג מכוון); שגיאה = ניסיון חוזר ברבע השעה הבאה
+  const handled: string[] = [];
   for (const u of users) {
     if (!pending.has(keyOf(u))) continue;
     try {
       const { data: profile } = await db.from("fashion_profiles").select("*").eq("user_id", u).maybeSingle();
       const occasion = occasionForDay(today, profile?.weekly ?? undefined);
       // "none" = בלי התראה ביום הזה
-      if (!OCCASION_BY_ID[occasion]) continue;
+      if (!OCCASION_BY_ID[occasion]) {
+        handled.push(keyOf(u));
+        continue;
+      }
       const { data: items } = await db.from("wardrobe_items").select("*").eq("user_id", u).eq("status", "active");
-      if (!items || items.length < 3) continue;
+      if (!items || items.length < 3) {
+        handled.push(keyOf(u));
+        continue;
+      }
       const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date").eq("user_id", u).gte("for_date", since);
       // כבר נבחרה / נלבשה תלבושת להיום - לא מציקים
-      if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected")) continue;
+      if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected")) {
+        handled.push(keyOf(u));
+        continue;
+      }
       const weather = await fetchWeather({ lat: profile?.lat ?? undefined, lon: profile?.lon ?? undefined, timezone: profile?.timezone ?? "Asia/Jerusalem", date: today }).catch(() => null);
       const res = generateOutfits(items, { occasion, weather, today, history: history ?? [], prefs: profile?.prefs ?? {}, seed: `${u}|push`, count: 1 });
       const best = res.outfits[0];
-      if (!best) continue;
+      if (!best) {
+        handled.push(keyOf(u)); // אין צירוף אפשרי (ארון חסר) - לא מנסים שוב היום
+        continue;
+      }
       const { hours: _h, ...slim } = (weather ?? {}) as Record<string, unknown>;
       const { data: row, error } = await db
         .from("outfits")
@@ -266,12 +280,13 @@ async function outfit(subs: Sub[]) {
       const title = `${occ.icon} מה ללבוש היום${t !== null && Number.isFinite(t) ? ` · ${t}°` : ""}`;
       let body = best.items.map(itemLabel).join(" · ");
       if (best.extra) body += `\nולקחת איתך: ${itemLabel(best.extra.item)}`;
+      handled.push(keyOf(u)); // ההצעה נשמרה; גם אם השליחה נכשלה לא יוצרים הצעה כפולה
       total += await send(subs.filter((s) => s.user_id === u), { title, body, url: `/fashion?outfit=${row.id}`, tag: "outfit" });
     } catch (e) {
       console.error("outfit failed", u, (e as Error).message);
     }
   }
-  await mark([...pending]);
+  await mark(handled);
   return total;
 }
 

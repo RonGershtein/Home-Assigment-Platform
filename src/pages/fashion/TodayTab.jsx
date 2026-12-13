@@ -3,7 +3,7 @@ import { Check, Loader2, RefreshCw, Shirt, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Empty, SectionTitle } from "../../components/ui";
 import { todayStr } from "../../lib/format";
-import { OCCASIONS, OCCASION_BY_ID, OCCASION_WINDOWS, fetchWeather, generateOutfits, itemLabel, occasionForDay, slimWeather, wearOutfit, weatherText, windowTemps } from "../../lib/fashion";
+import { OCCASIONS, OCCASION_BY_ID, OCCASION_WINDOWS, fetchWeather, generateOutfits, itemLabel, occasionForDay, slimWeather, slotOf, wearOutfit, weatherText, windowTemps } from "../../lib/fashion";
 import { ItemImage, ItemTile } from "./ItemImage";
 
 // "היום": תלבושת לפי אירוע ומזג אוויר. "אחלה" רושם שנלבשה (לרוטציה), "משהו אחר" מחליף את העליון.
@@ -69,6 +69,14 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
   const occ = OCCASION_BY_ID[occasion];
   const temps = weather ? windowTemps(weather, OCCASION_WINDOWS[occasion]?.window) : null;
 
+  // נעילה אחת לכל חלק בתלבושת (שתי חולצות נעולות = אין צירוף אפשרי)
+  const toggleLock = (it) =>
+    setLocked((l) => {
+      if (l.includes(it.id)) return l.filter((x) => x !== it.id);
+      const slot = slotOf(it);
+      return [...l.filter((id) => slotOf(items.find((x) => x.id === id) ?? {}) !== slot), it.id];
+    });
+
   const pickOccasion = (id) => {
     setOccasion(id);
     setUsePushed(false);
@@ -104,9 +112,10 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
         outfitsApi,
         itemsApi,
         items,
+        outfits,
       });
       setChanging(false);
-      toast.success("נרשם. תתחדש/י 👌");
+      toast.success("נרשם, שיהיה יום מוצלח 👌");
     } catch {
       /* useTable כבר הציג שגיאה */
     } finally {
@@ -144,15 +153,29 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
         <WornCard outfit={wornToday} items={items} onChange={() => setChanging(true)} />
       ) : !outfit ? (
         <div className="card p-5 text-center space-y-2">
-          <p className="font-semibold">אין מספיק פריטים ל{occ?.label}</p>
+          <p className="font-semibold">{excluded.length > 0 ? `עברנו על כל האפשרויות ל${occ?.label}` : `אין מספיק פריטים ל${occ?.label}`}</p>
           {result.warnings.map((w) => (
             <p key={w} className="text-[14px] text-muted">
               {w}
             </p>
           ))}
-          <button type="button" className="btn btn-soft h-10 px-4 mt-2" onClick={goCloset}>
-            הוספת בגדים
-          </button>
+          {excluded.length > 0 || locked.length > 0 ? (
+            <button
+              type="button"
+              className="btn btn-soft h-10 px-4 mt-2"
+              onClick={() => {
+                setExcluded([]);
+                setLocked([]);
+                setSel(0);
+              }}
+            >
+              להתחיל מחדש
+            </button>
+          ) : (
+            <button type="button" className="btn btn-soft h-10 px-4 mt-2" onClick={goCloset}>
+              הוספת בגדים
+            </button>
+          )}
         </div>
       ) : (
         <>
@@ -173,11 +196,21 @@ export default function TodayTab({ me, items, outfits, itemsApi, outfitsApi, pro
                   key={it.id}
                   item={it}
                   locked={locked.includes(it.id)}
-                  onLock={pushedOutfit ? undefined : () => setLocked((l) => (l.includes(it.id) ? l.filter((x) => x !== it.id) : [...l, it.id]))}
+                  onLock={pushedOutfit ? undefined : () => toggleLock(it)}
                 />
               ))}
               {outfit.extra && <ItemTile item={outfit.extra.item} badge="לקחת איתך" dashed />}
             </div>
+
+            {!pushedOutfit && result.warnings.length > 0 && (
+              <div className="mt-3 rounded-2xl bg-raised p-3 space-y-1">
+                {result.warnings.map((w) => (
+                  <p key={w} className="text-[13px]">
+                    ⚠️ {w}
+                  </p>
+                ))}
+              </div>
+            )}
 
             <ul className="mt-4 space-y-1.5">
               {outfit.extra && outfit.extra.reason !== "לקחת איתך" && (

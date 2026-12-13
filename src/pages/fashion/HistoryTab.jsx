@@ -1,16 +1,26 @@
 import { useMemo } from "react";
 import { History, Trash2 } from "lucide-react";
 import { Empty } from "../../components/ui";
-import { OCCASION_BY_ID, daysBetween } from "../../lib/fashion";
+import { OCCASION_BY_ID, daysBetween, unwearItems } from "../../lib/fashion";
 import { fmtDate, todayStr } from "../../lib/format";
 import { ItemImage } from "./ItemImage";
 
 // היסטוריה: מה לבשתי ומתי (משמש גם את הרוטציה). אפשר למחוק רשומה שנרשמה בטעות
-export default function HistoryTab({ outfits, items, outfitsApi }) {
+export default function HistoryTab({ outfits, items, outfitsApi, itemsApi }) {
   const today = todayStr();
   const worn = useMemo(() => outfits.filter((o) => o.status === "worn").sort((a, b) => b.for_date.localeCompare(a.for_date)), [outfits]);
   const last30 = worn.filter((o) => daysBetween(o.for_date, today) <= 30).length;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  // מחיקה מההיסטוריה מחזירה גם את מוני הלבישה של הפריטים (בשביל הרוטציה)
+  const removeWorn = async (o) => {
+    try {
+      await unwearItems(o, o.item_ids ?? [], { outfits, items, itemsApi });
+      await outfitsApi.remove(o.id);
+    } catch {
+      /* useTable כבר הציג שגיאה */
+    }
+  };
 
   if (!worn.length) return <Empty icon={<History size={28} />} title="עוד לא נרשמו תלבושות" text='כל "אחלה, לובש/ת את זה" נשמר כאן, וכך המנוע יודע מה לא לחזור עליו' />;
 
@@ -27,7 +37,7 @@ export default function HistoryTab({ outfits, items, outfitsApi }) {
                 <p className="text-[14px] font-medium">
                   {occ?.icon} {occ?.label} · <span className="text-muted num">{fmtDate(o.for_date)}</span>
                 </p>
-                <button type="button" className="icon-btn text-muted" aria-label="מחיקה מההיסטוריה" onClick={() => outfitsApi.remove(o.id)}>
+                <button type="button" className="icon-btn text-muted" aria-label="מחיקה מההיסטוריה" onClick={() => removeWorn(o)}>
                   <Trash2 size={16} />
                 </button>
               </div>
