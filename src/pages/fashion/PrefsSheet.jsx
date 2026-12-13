@@ -3,8 +3,8 @@ import { Loader2, MapPin, Shirt } from "lucide-react";
 import { toast } from "sonner";
 import Sheet from "../../components/Sheet";
 import ReminderToggle from "../../components/ReminderToggle";
-import { Segmented } from "../../components/ui";
-import { DEFAULT_WEEKLY_OCCASIONS, OCCASIONS, PATTERNS, WEEKDAYS_HE, searchCity, seasonFor } from "../../lib/fashion";
+import { Segmented, Switch } from "../../components/ui";
+import { DEFAULT_WEEKLY_OCCASIONS, OCCASIONS, PATTERNS, STYLES, WEEKDAYS_HE, searchCity, seasonFor } from "../../lib/fashion";
 import { todayStr, parseDay } from "../../lib/format";
 import { ColorSwatches } from "./ItemSheet";
 
@@ -136,6 +136,50 @@ export default function PrefsSheet({ open, onClose, profile, save }) {
                 </select>
               </label>
             ))}
+          </div>
+        </div>
+
+        <div>
+          <span className="label">הסגנון שלי (עד שניים, לא חובה)</span>
+          <div className="flex flex-wrap gap-2">
+            {STYLES.map((st) => {
+              const chosen = Array.isArray(prefs.style) ? prefs.style : [];
+              const on = chosen.includes(st.id);
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  className="chip press bg-raised"
+                  data-on={on}
+                  title={st.hint}
+                  onClick={() => setPrefs({ style: on ? chosen.filter((x) => x !== st.id) : [...chosen, st.id].slice(-2) })}
+                >
+                  {st.label}
+                </button>
+              );
+            })}
+          </div>
+          {(Array.isArray(prefs.style) ? prefs.style : []).map((id) => (
+            <p key={id} className="text-[13px] text-muted mt-1.5">
+              {STYLES.find((x) => x.id === id)?.label}: {STYLES.find((x) => x.id === id)?.hint}
+            </p>
+          ))}
+        </div>
+
+        <div className="card bg-raised divide-y overflow-hidden">
+          <div className="flex items-center justify-between gap-3 px-3 min-h-12 py-2 text-[15px]">
+            <span>
+              מכנס קצר למשרד בימים חמים
+              <span className="block text-[13px] text-muted">מ-28° ומעלה, כמו בהרבה חברות הייטק</span>
+            </span>
+            <Switch on={!!prefs.officeShorts} onChange={(v) => setPrefs({ officeShorts: v })} label="מכנס קצר למשרד" />
+          </div>
+          <div className="flex items-center justify-between gap-3 px-3 min-h-12 py-2 text-[15px]">
+            <span>
+              ארוחת שישי צנועה
+              <span className="block text-[13px] text-muted">בלי חצאית קצרה ובלי בדים שקופים</span>
+            </span>
+            <Switch on={!!prefs.shabbatModest} onChange={(v) => setPrefs({ shabbatModest: v })} label="ארוחת שישי צנועה" />
           </div>
         </div>
 

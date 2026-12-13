@@ -14,6 +14,7 @@ import {
   DEFAULT_WEEKLY_OCCASIONS, itemLabel,
 } from './taxonomy.js'
 import { seasonFor } from './trends.js'
+import { chosenStyles } from './styles.js'
 import { windowTemps, isRainy } from './weather.js'
 
 // ---------- כלים ----------
@@ -152,7 +153,7 @@ const WORKOUT_OK = new Set(['tshirt', 'tank', 'shorts', 'sneakers'])
 const SPORT_LAYERS = new Set(['hoodie', 'sweatshirt', 'sport_layer'])
 const SPORT_OUTERS = new Set(['windbreaker', 'puffer', 'light_jacket'])
 
-export function allowedFor(item, occ) {
+export function allowedFor(item, occ, opts = {}) {
   const sub = SUB_BY_ID[item.subcategory]
   const slot = slotOf(item)
   if (!slot) return false
@@ -162,7 +163,11 @@ export function allowedFor(item, occ) {
     if (slot === 'layer') return !!sub?.sport || SPORT_LAYERS.has(item.subcategory)
     if (slot === 'outer') return !!sub?.sport || SPORT_OUTERS.has(item.subcategory)
   }
-  if (occ.blocked?.includes(item.subcategory) || occ.blocked?.includes(item.pattern)) return false
+  // מכנס קצר במשרד בימים חמים (נפוץ בהייטק בישראל), רק אם הופעל בהעדפות
+  const officeShorts = occ.id === 'work' && item.subcategory === 'shorts' && opts.prefs?.officeShorts && (opts.T ?? 0) >= 28
+  if (!officeShorts && (occ.blocked?.includes(item.subcategory) || occ.blocked?.includes(item.pattern))) return false
+  // ארוחת שישי צנועה: בלי חצאית קצרה ובלי בדים שקופים
+  if (occ.id === 'shabbat' && opts.prefs?.shabbatModest && (item.subcategory === 'skirt' || item.tags?.includes('sheer'))) return false
   const f = formalityOf(item)
   // נעליים ומעילים סלחניים יותר ברשמיות
   const tol = slot === 'outer' || slot === 'shoes' ? 1.5 : 1
@@ -188,8 +193,10 @@ function trendScore(item, trends) {
   return { score, why: best[1] >= 0.2 ? best[0] : null }
 }
 
+const SHORT_TOPS = new Set(['tshirt', 'tank', 'polo', 'crop_top', 'sport_top'])
+
 function itemScore(item, ctx) {
-  const { occ, temps, rainy, prefs, trends, trendWeight } = ctx
+  const { occ, temps, rainy, prefs, trends, trendWeight, styles = [] } = ctx
   const slot = slotOf(item)
   const sub = SUB_BY_ID[item.subcategory] || {}
   let s = 0
@@ -238,8 +245,18 @@ function itemScore(item, ctx) {
   if (occ.id === 'work' && item.pattern === 'graphic') s -= 1
   // פריטי ספורט מחוץ לאימון (נעלי ריצה עם צ'ינו): מותר, אבל לא עדיף
   if (!occ.sport && sub.sport) s -= 0.7
+  if (item.subcategory === 'shorts' && occ.id === 'work') s -= 0.3 // מותר רק עם officeShorts
+  // שרוול לפי טמפרטורה: ארוכה דקה עד ~26° (במשרד ממוזג גם יותר), ארוכה עבה בימים קרירים
+  if (item.subcategory === 'longsleeve' && temps.main > 26 && occ.id !== 'work') s -= (temps.main - 26) * 0.25
+  if (item.subcategory === 'warm_top' && temps.main <= 16) s += 0.3
+
+  // סגנון אישי: חזק מטרנד (0.8), ממוצע של הסגנונות שנבחרו
+  let style = 0
+  for (const st of styles) style += trendScore(item, st).score
+  if (styles.length) style = (style / styles.length) * 0.8
+  s += style
   if (occ.sport && !sub.sport && (slot === 'top' || slot === 'bottom' || slot === 'shoes')) s -= 0.8
-  return { score: s, trendWhy: tr.why, trend: tr.score }
+  return { score: s, trendWhy: tr.why, trend: tr.score, style }
 }
 
 // ---------- ציון צירוף ----------
@@ -249,11 +266,24 @@ const GOOD_PAIRS = [
   ['navy', 'white'], ['navy', 'camel'], ['navy', 'grey'], ['navy', 'burgundy'], ['navy', 'brown'], ['black', 'white'], ['black', 'camel'],
   ['black', 'red'], ['grey', 'pink'], ['olive', 'cream'], ['olive', 'rust'], ['brown', 'light_blue'], ['brown', 'blue'], ['brown', 'pink'],
   ['rust', 'denim_dark'], ['rust', 'denim_light'], ['camel', 'white'], ['burgundy', 'grey'], ['sage', 'cream'], ['lilac', 'grey'],
+  ['cream', 'navy'], ['khaki', 'navy'], ['denim_dark', 'white'], ['charcoal', 'light_blue'], ['burgundy', 'cream'], ['mustard', 'navy'],
+  ['pink', 'navy'], ['sage', 'white'], ['olive', 'khaki'], ['teal', 'cream'], ['teal', 'navy'], ['orange', 'navy'],
+  ['brown', 'cream'], ['olive', 'navy'], ['khaki', 'light_blue'], ['camel', 'denim_dark'], ['teal', 'brown'],
 ]
 // חצי-ניטרליים: משתלבים כמעט כמו ניטרלי, לא "נספרים" כצבע בולט מלא
 const SEMI_NEUTRAL = new Set(['olive', 'burgundy', 'light_blue', 'rust'])
-const BAD_PAIRS = [['red', 'green'], ['orange', 'purple'], ['fuchsia', 'orange'], ['red', 'fuchsia']]
-const EARTHY = new Set(['beige', 'camel', 'brown', 'cream', 'khaki', 'olive', 'rust', 'mustard', 'burgundy'])
+// אדום-ורוד כבר לא "אסור" (שילוב מרכזי ב-2026-27)
+const BAD_PAIRS = [['red', 'green'], ['orange', 'purple'], ['fuchsia', 'orange']]
+const EARTHY = new Set(['beige', 'camel', 'brown', 'cream', 'khaki', 'olive', 'rust', 'mustard', 'burgundy', 'sage'])
+const DEEP_EARTH = new Set(['brown', 'camel', 'rust', 'olive', 'burgundy'])
+
+// בהירות (0-100) מצבע ה-hex של הצבע בטקסונומיה
+function lightness(colorId) {
+  const hex = COLOR_BY_ID[colorId]?.hex
+  if (!hex || !hex.startsWith('#')) return null
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  return Math.round(((Math.max(r, g, b) + Math.min(r, g, b)) / 2) * 100)
+}
 
 function hueDiff(a, b) {
   const d = Math.abs(a - b) % 360
@@ -293,7 +323,7 @@ export function colorHarmony(pieces, trends, trendWeight = 1) {
       } else if (d >= 150) {
         score += 0.1
         note ||= 'צבעים משלימים'
-      } else if (d >= 90) score -= 0.5
+      } else if (d >= 90) score -= 0.3
       else score -= 0.2
     }
   } else {
@@ -304,14 +334,25 @@ export function colorHarmony(pieces, trends, trendWeight = 1) {
 
   // טונאלי: כמה פריטים מאותה משפחת גוונים (בז'-חום-קאמל, או אותו צבע לא-ניטרלי)
   const distinct = new Set(colors)
-  const allEarthy = colors.length >= 2 && colors.every((c) => EARTHY.has(c))
+  // טונאלי בגווני אדמה רק עם גוון עמוק אחד לפחות (כולו בז׳ / קרם = "יוקרה שקטה" שיוצאת)
+  const allEarthy = colors.length >= 2 && colors.every((c) => EARTHY.has(c)) && colors.some((c) => DEEP_EARTH.has(c))
   const monoAccent = colors.length >= 2 && distinct.size <= 2 && [...distinct].some((c) => !isNeutral(c)) && colors.filter((c) => !isNeutral(c)).length >= 2
   if ((allEarthy || monoAccent) && trends?.tonal) {
     // טונאלי עובד כשיש ניגוד בטקסטורה (חומרים שונים); בלי זה - חצי בונוס
+    // ניגוד: חומרים שונים (אם תויגו), או ניגוד בהירות בין הפריטים (אין צורך לתייג בד)
     const mats = new Set(main.map((p) => p.item.material).filter(Boolean))
-    score += trends.tonal * trendWeight * (mats.size >= 2 ? 1 : 0.5)
+    const L = main.map((p) => lightness(p.item.color)).filter((x) => x != null)
+    const contrast = mats.size >= 2 || (L.length >= 2 && Math.max(...L) - Math.min(...L) >= 25)
+    score += trends.tonal * trendWeight * (contrast ? 1 : 0.5)
     note = allEarthy ? 'מראה טונאלי בגווני אדמה (טרנד העונה)' : 'מראה מונוכרומטי (טרנד העונה)'
   }
+
+  // צבע בולט שחוזר בשני פריטים (למשל בנעליים) קושר את הלוק
+  const allList = [...colors, shoeColor].filter(Boolean)
+  if (accents.some((c) => allList.filter((x) => x === c).length >= 2)) score += 0.15
+  // שחור + חום בשני פריטים גדולים בלי ניטרלי שלישי: עדיף להימנע
+  const big = main.filter((p) => p.slot !== 'outer').map((p) => p.item.color)
+  if (big.includes('black') && big.includes('brown') && !big.some((c) => c !== 'black' && c !== 'brown' && isNeutral(c))) score -= 0.15
 
   const all = new Set([...colors, shoeColor].filter(Boolean))
   for (const [x, y] of GOOD_PAIRS) {
@@ -334,15 +375,33 @@ export function colorHarmony(pieces, trends, trendWeight = 1) {
 }
 
 export function patternScore(pieces) {
-  const bold = pieces.filter((p) => p.slot !== 'shoes' && PATTERN_BY_ID[p.item.pattern]?.bold)
+  const pat = pieces.filter((p) => p.slot !== 'shoes' && p.item.pattern && p.item.pattern !== 'solid')
+  const bold = pat.filter((p) => PATTERN_BY_ID[p.item.pattern]?.bold)
   let score = 0
   let note = ''
-  if (bold.length >= 2) {
-    const fams = bold.map((p) => PATTERN_BY_ID[p.item.pattern].family)
-    score -= new Set(fams).size < fams.length ? 1.5 : 1.0
+  if (bold.length >= 3) score -= 2
+  else if (bold.length === 2) {
+    // שילוב דוגמאות (מגמה 2026-27): עובד כשיש צבע משותף ומשפחות שונות. אותה משפחה / גרפי - עדיין לא
+    const [a, b] = bold.map((p) => p.item)
+    const [fa, fb] = [a, b].map((it) => PATTERN_BY_ID[it.pattern].family)
+    const shared = [a.color, a.color2].filter(Boolean).some((c) => c === b.color || c === b.color2)
+    if (fa === fb) score -= 1.5
+    else if (a.pattern === 'graphic' || b.pattern === 'graphic' || a.pattern === 'camo' || b.pattern === 'camo') score -= 1.2
+    else if (!shared) score -= 1.0
+    else {
+      const fams = new Set([fa, fb])
+      score -= fams.has('stripes') && fams.has('checks') ? 0.3 : fams.has('stripes') ? 0.4 : 0.5
+      note = 'שילוב דוגמאות עם צבע משותף'
+    }
   } else if (bold.length === 1) {
     score += 0.2
     note = `${PATTERN_BY_ID[bold[0].item.pattern].label} אחד, שאר הפריטים חלקים`
+    // דוגמה עדינה ממשפחה אחרת (פסים דקים, פפיטה, טקסטורה) לצדה: קני מידה שונים
+    const fam = PATTERN_BY_ID[bold[0].item.pattern].family
+    if (pat.some((p) => !PATTERN_BY_ID[p.item.pattern]?.bold && PATTERN_BY_ID[p.item.pattern]?.family !== fam)) {
+      score += 0.1
+      note = 'שילוב דוגמאות בקני מידה שונים'
+    }
   }
   if (pieces.some((p) => p.item.pattern === 'graphic') && pieces.some((p) => formalityOf(p.item) >= 4)) score -= 0.8
   return { score, note }
@@ -368,6 +427,24 @@ export function pairAffinity(history, today) {
   }
   return map
 }
+
+// נעליים לפי מכנס (מהמחקר: Mr Porter, ECCO). חסר = ניטרלי
+const SHOE_BY_BOTTOM = {
+  chinos: { loafers: 0.4, sneakers: 0.2, chelsea: 0.2, dress_shoes: 0.2 },
+  trousers: { loafers: 0.4, dress_shoes: 0.4, heels: 0.4, flats: 0.2, sandals: -0.5, sport_shoes: -0.6 },
+  jeans: { sneakers: 0.3, chelsea: 0.3, boots: 0.3, dress_shoes: -0.3 },
+  linen_pants: { loafers: 0.4, sandals: 0.4, boots: -0.5 },
+  sweatpants: { sneakers: 0.3, sport_shoes: 0.2, loafers: -0.6, dress_shoes: -0.6, chelsea: -0.6, boots: -0.6, heels: -0.6, flats: -0.6 },
+  cargo: { sneakers: 0.3, boots: 0.3, dress_shoes: -0.5 },
+  skirt: { flats: 0.3, sandals: 0.3, heels: 0.3 },
+  midi_skirt: { flats: 0.3, sandals: 0.3, heels: 0.3, boots: 0.2 },
+  tailored_shorts: { loafers: 0.3, sandals: 0.2, sneakers: 0.2 },
+}
+const OPEN_FRONT = new Set(['cardigan', 'overshirt', 'blazer', 'vest', 'light_jacket', 'denim_jacket', 'leather_jacket', 'bomber', 'trench'])
+const PULLOVERS = new Set(['sweater', 'hoodie', 'sweatshirt'])
+const isStatement = (it) =>
+  it.tags?.includes('statement') || it.tags?.includes('embellished') || !!PATTERN_BY_ID[it.pattern]?.bold ||
+  (it.color && !isNeutral(it.color) && !SEMI_NEUTRAL.has(it.color) && !COLOR_BY_ID[it.color]?.soft && !COLOR_BY_ID[it.color]?.earth)
 
 const SHORT_BOTTOMS = new Set(['shorts', 'tailored_shorts', 'sport_shorts', 'skirt'])
 const OPEN_SHOES = new Set(['sandals', 'flip_flops'])
@@ -417,12 +494,30 @@ function comboScore(pieces, ctx) {
   if (shoes && bottom) {
     const shortB = ['shorts', 'tailored_shorts', 'sport_shorts'].includes(bottom.item.subcategory)
     if (shortB && ['dress_shoes', 'boots'].includes(shoes.item.subcategory)) parts.shoes = -0.8
+    else parts.shoes = SHOE_BY_BOTTOM[bottom.item.subcategory]?.[shoes.item.subcategory] ?? 0
+  } else if (shoes && pieces.some((p) => p.slot === 'onepiece')) {
+    parts.shoes = ['flats', 'sandals', 'heels', 'loafers'].includes(shoes.item.subcategory) ? 0.3 : 0
   }
+
+  // שרוול קצר בקור בלי שום שכבה מעליו
+  const topP = pieces.find((p) => p.slot === 'top')
+  if (topP && SHORT_TOPS.has(topP.item.subcategory) && T < 18 && !layer && !hasOuter) parts.sleeves = -0.6
+
+  // יום עם פער גדול: שכבה פתוחה (קרדיגן, אוברשירט, ז׳קט) קלה להוריד, עדיפה על סוודר
+  if (layer && temps.high - temps.low >= 6 && temps.low < 22) parts.layering = OPEN_FRONT.has(layer.item.subcategory) ? 0.3 : PULLOVERS.has(layer.item.subcategory) ? -0.2 : 0
+
+  // לכל היותר פריט בולט אחד (שניים באירוע ערב / דייט)
+  const statements = pieces.filter((p) => isStatement(p.item)).length
+  const maxSt = occ.bold ? 2 : 1
+  if (statements > maxSt) parts.statement = -0.5 * (statements - maxSt)
+
+  // לוק עקבי לסגנון האישי: 3 פריטים ומעלה שמתאימים לו
+  if (pieces.filter((p) => (p.style ?? 0) >= 0.2).length >= 3) parts.style = 0.3
 
   // עקביות עונתית: לא סוודר / מעיל עם מכנס קצר או סנדלים, ולא מגפיים עם מכנס קצר
   const shortLegs = bottom && SHORT_BOTTOMS.has(bottom.item.subcategory)
   const openShoes = shoes && OPEN_SHOES.has(shoes.item.subcategory)
-  const warmUp = pieces.some((p) => (p.slot === 'layer' && p.clo >= 0.25) || p.slot === 'outer')
+  const warmUp = pieces.some((p) => (p.slot === 'layer' && p.clo >= 0.25) || p.slot === 'outer' || p.item.subcategory === 'warm_top')
   if (warmUp && (shortLegs || openShoes)) parts.season = -1.6
   if (shortLegs && shoes && ['chelsea', 'boots'].includes(shoes.item.subcategory)) parts.season = (parts.season || 0) - 0.8
 
@@ -487,7 +582,11 @@ const K = { top: 7, layer: 5, outer: 5, bottom: 6, shoes: 4, onepiece: 5 }
  */
 export function generateOutfits(items, ctx = {}) {
   const today = ctx.today || new Date().toISOString().slice(0, 10)
-  const occ = OCCASION_BY_ID[ctx.occasion] || OCCASION_BY_ID.casual
+  const styles = chosenStyles(ctx.prefs)
+  const baseOcc = OCCASION_BY_ID[ctx.occasion] || OCCASION_BY_ID.casual
+  // הסגנון מזיז את רמת הלבוש האידיאלית (מחויט למעלה, סטריט למטה), בתוך הטווח של האירוע
+  const fShift = styles.length && !baseOcc.sport ? styles.reduce((a, st) => a + (st.formality || 0), 0) / styles.length : 0
+  const occ = fShift && baseOcc.f ? { ...baseOcc, ideal: clamp(baseOcc.ideal + fShift, baseOcc.f[0], baseOcc.f[1]) } : baseOcc
   const win = OCCASION_WINDOWS[occ.id] || { window: [8, 20], carry: true }
   // תיקון אישי ("קר לי" / "חם לי", ±°C) ולאימון: מתלבשים כאילו חם יותר (גוף בתנועה)
   const shift = (Number(ctx.prefs?.tempOffset) || 0) + (occ.sport ? 8 : 0)
@@ -513,14 +612,14 @@ export function generateOutfits(items, ctx = {}) {
     c.sum += usage.count60.get(it.id) || 0
   }
 
-  const sctx = { occ, temps, rainy, prefs, trends, trendWeight }
+  const sctx = { occ, temps, rainy, prefs, trends, trendWeight, styles }
   const scored = usable
-    .filter((it) => locked.has(it.id) || allowedFor(it, occ))
+    .filter((it) => locked.has(it.id) || allowedFor(it, occ, { prefs, T: temps.main }))
     .map((it) => {
       const base = itemScore(it, sctx)
       const avg = catAvg[it.category].sum / catAvg[it.category].n
       const rot = rotationScore(it, usage, today, avg)
-      return { item: it, slot: slotOf(it), score: base.score, trendWhy: base.trendWhy, trend: base.trend, rot: rot.score * rotationWeight, days: rot.days, clo: cloOf(it), noise: rng() * 0.8 }
+      return { item: it, slot: slotOf(it), score: base.score, trendWhy: base.trendWhy, trend: base.trend, style: base.style, rot: rot.score * rotationWeight, days: rot.days, clo: cloOf(it), noise: rng() * 0.8 }
     })
 
   const bySlot = {}
@@ -671,7 +770,7 @@ function finish(c, { scored, temps, occ, win, rainy, trends, hasHistory }) {
     if (temps.low < 22 && need >= (layer ? 0.25 : 0.15) && (temps.high - temps.low >= 6 || need >= 0.25) && !outer) {
       const options = scored
         .filter((p) => (p.slot === 'layer' || p.slot === 'outer') && !inOutfit.has(p.item.id) && !(p.slot === 'layer' && layer))
-        .map((p) => ({ p, fit: -Math.abs(p.clo - need) * 3 + p.score + p.rot * 0.3 }))
+        .map((p) => ({ p, fit: -Math.abs(p.clo - need) * 3 + p.score + p.rot * 0.3 + (OPEN_FRONT.has(p.item.subcategory) ? 0.3 : 0) }))
         .sort((a, b) => b.fit - a.fit)
       if (options[0]) {
         const when = temps.lowHour != null && temps.lowHour < 12 ? `בבוקר (${hh(temps.lowHour)})` : temps.lowHour != null ? `בערב (${hh(temps.lowHour)})` : 'בקצוות היום'

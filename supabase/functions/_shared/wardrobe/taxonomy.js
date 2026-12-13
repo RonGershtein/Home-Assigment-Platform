@@ -249,7 +249,7 @@ export const OCCASION_WINDOWS = {
 // ערכי בידוד טיפוסיים לבגד לפי ASHRAE 55 / ISO 9920 (ערכים מעוגלים). הפריט האמיתי מתוקן לפי
 // "חמימות" שהמשתמש נתן (1-5) ביחס לחמימות ברירת המחדל של תת-הקטגוריה.
 export const CLO = {
-  tshirt: 0.08, warm_top: 0.3, tank: 0.1, polo: 0.17, shirt: 0.25, casual_shirt: 0.25, blouse: 0.19, longsleeve: 0.2, knit_top: 0.22, crop_top: 0.05, sport_top: 0.07,
+  tshirt: 0.08, warm_top: 0.32, tank: 0.1, polo: 0.17, shirt: 0.25, casual_shirt: 0.25, blouse: 0.19, longsleeve: 0.18, knit_top: 0.22, crop_top: 0.05, sport_top: 0.07,
   sweater: 0.3, cardigan: 0.25, sweatshirt: 0.34, hoodie: 0.36, blazer: 0.36, vest: 0.13, overshirt: 0.34, sport_layer: 0.25,
   light_jacket: 0.3, denim_jacket: 0.35, leather_jacket: 0.4, bomber: 0.4, trench: 0.45, coat: 0.6, puffer: 0.65, windbreaker: 0.3,
   jeans: 0.24, chinos: 0.22, trousers: 0.22, cargo: 0.22, linen_pants: 0.15, shorts: 0.06, tailored_shorts: 0.08, sweatpants: 0.28,

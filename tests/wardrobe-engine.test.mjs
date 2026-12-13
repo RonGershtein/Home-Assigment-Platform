@@ -225,3 +225,51 @@ test("הצעת בוקר שלא נדחתה נחשבת 'כנראה נלבשה' (ד
   const r = generateOutfits(items, { ...base, history: worn });
   assert.ok(r.outfits.length);
 });
+
+import { seasonFor } from "../supabase/functions/_shared/wardrobe/trends.js";
+import { patternScore } from "../supabase/functions/_shared/wardrobe/engine.js";
+
+test("seasonFor: לפי אקלים תל אביב ולפי שנה", () => {
+  const d = (s) => new Date(`${s}T12:00:00`);
+  assert.equal(seasonFor(d("2026-12-13")).id, "aw26");
+  assert.equal(seasonFor(d("2027-03-01")).id, "aw26");
+  assert.equal(seasonFor(d("2027-04-20")).id, "ss27");
+  assert.equal(seasonFor(d("2027-10-20")).id, "ss27"); // אוקטובר עדיין קיץ
+  assert.equal(seasonFor(d("2027-11-05")).id, "aw26"); // אין עדיין aw27 -> האחרון מאותה עונה
+  assert.equal(seasonFor(d("2030-07-01")).id, "ss27");
+});
+
+test("מכנס קצר במשרד רק עם officeShorts וביום חם", () => {
+  const I = (id, category, subcategory, color) => ({ id, category, subcategory, color, status: "active", pattern: "solid" });
+  const items = [I("t", "top", "tshirt", "white"), I("t2", "top", "polo", "navy"), I("b", "bottom", "shorts", "khaki"), I("s", "shoes", "sneakers", "white")];
+  const hot = { occasion: "work", weather: weather({ min: 28, max: 34 }), today: "2026-07-13" };
+  assert.equal(generateOutfits(items, hot).outfits.length, 0);
+  assert.ok(generateOutfits(items, { ...hot, prefs: { officeShorts: true } }).outfits[0].items.some((i) => i.id === "b"));
+  assert.equal(generateOutfits(items, { ...hot, weather: weather({ min: 18, max: 24 }), prefs: { officeShorts: true } }).outfits.length, 0);
+});
+
+test("סגנון אישי משנה את הבחירה (מחויט מול סטריט)", () => {
+  const w = { occasion: "work", weather: weather({ min: 17, max: 23 }), today: "2026-12-13", seed: "st" };
+  const pick = (style) => generateOutfits(closet(), { ...w, prefs: { style: [style] } }).outfits[0];
+  const t = pick("tailored");
+  const s = pick("streetwear");
+  assert.notDeepEqual(t.items.map((i) => i.id), s.items.map((i) => i.id));
+  assert.ok(t.items.some((i) => ["shirt", "trousers", "blazer", "loafers"].includes(i.subcategory)), t.items.map((i) => i.subcategory).join(","));
+  assert.ok(!s.items.some((i) => ["dress_shoes", "blazer"].includes(i.subcategory)), s.items.map((i) => i.subcategory).join(","));
+});
+
+test("שילוב דוגמאות: פסים + משבצות עם צבע משותף עדיף על בלי", () => {
+  const P = (pattern, color) => ({ slot: "top", item: { pattern, color, subcategory: "shirt" } });
+  const shared = patternScore([P("stripes", "navy"), { ...P("checks", "navy"), slot: "bottom" }]).score;
+  const none = patternScore([P("stripes", "navy"), { ...P("checks", "red"), slot: "bottom" }]).score;
+  const same = patternScore([P("stripes", "navy"), { ...P("stripes", "navy"), slot: "bottom" }]).score;
+  assert.ok(shared > none && none > same, `${shared} ${none} ${same}`);
+});
+
+test("חולצה ארוכה עבה לא הולכת עם מכנס קצר", () => {
+  for (const occasion of ["casual", "work"]) for (const seed of ["a", "b", "c", "d", "e"]) {
+    const o = generateOutfits(closet(), { occasion, weather: weather({ min: 17, max: 23 }), today: "2026-12-13", seed }).outfits[0];
+    const sb = subs(o);
+    assert.ok(!(sb.includes("warm_top") && sb.some((x) => ["shorts", "tailored_shorts"].includes(x))), sb.join(","));
+  }
+});

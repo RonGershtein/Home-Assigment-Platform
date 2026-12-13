@@ -10,6 +10,7 @@ export * from "../../supabase/functions/_shared/wardrobe/taxonomy.js";
 export { generateOutfits, closetStats, occasionForDay, slotOf, daysBetween } from "../../supabase/functions/_shared/wardrobe/engine.js";
 export { fetchWeather, searchCity, weatherText, windowTemps, DEFAULT_LOCATION } from "../../supabase/functions/_shared/wardrobe/weather.js";
 export { seasonFor, TREND_PROFILES } from "../../supabase/functions/_shared/wardrobe/trends.js";
+export { STYLES, STYLE_BY_ID } from "../../supabase/functions/_shared/wardrobe/styles.js";
 
 const BUCKET = "wardrobe";
 
