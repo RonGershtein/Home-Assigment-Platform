@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "import:base44": "node scripts/import-base44.mjs",
     "build:clothes-vision": "node scripts/build-clothes-embeddings.mjs",
+    "wardrobe:catalog": "node scripts/wardrobe-catalog.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {

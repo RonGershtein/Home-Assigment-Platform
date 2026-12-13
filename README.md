@@ -70,4 +70,4 @@ npm run dev
 3. (רשות) זיהוי סוג הבגד מהתמונה במכשיר: `npm run build:clothes-vision` (מוריד את MobileCLIP מ-Hugging Face ויוצר
    `src/lib/clothesEmbeddings.json`), ואז build. בלי הקובץ התיוג ידני, וזיהוי הצבע עובד בכל מקרה.
 
-בדיקות המנוע: `npm test`.
+בדיקות המנוע: `npm test`. רשימת צעדי ההתקנה המלאה: `docs/fashion-evening.md`.
