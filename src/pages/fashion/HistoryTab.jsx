@@ -1,0 +1,46 @@
+import { useMemo } from "react";
+import { History, Trash2 } from "lucide-react";
+import { Empty } from "../../components/ui";
+import { OCCASION_BY_ID, daysBetween } from "../../lib/fashion";
+import { fmtDate, todayStr } from "../../lib/format";
+import { ItemImage } from "./ItemImage";
+
+// היסטוריה: מה לבשתי ומתי (משמש גם את הרוטציה). אפשר למחוק רשומה שנרשמה בטעות
+export default function HistoryTab({ outfits, items, outfitsApi }) {
+  const today = todayStr();
+  const worn = useMemo(() => outfits.filter((o) => o.status === "worn").sort((a, b) => b.for_date.localeCompare(a.for_date)), [outfits]);
+  const last30 = worn.filter((o) => daysBetween(o.for_date, today) <= 30).length;
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+
+  if (!worn.length) return <Empty icon={<History size={28} />} title="עוד לא נרשמו תלבושות" text='כל "אחלה, לובש/ת את זה" נשמר כאן, וכך המנוע יודע מה לא לחזור עליו' />;
+
+  return (
+    <div>
+      <p className="text-[14px] text-muted mb-3 px-1">{last30} תלבושות ב-30 הימים האחרונים</p>
+      <ul className="space-y-2 stagger">
+        {worn.map((o) => {
+          const its = (o.item_ids ?? []).map((id) => byId.get(id)).filter(Boolean);
+          const occ = OCCASION_BY_ID[o.occasion];
+          return (
+            <li key={o.id} className="card p-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[14px] font-medium">
+                  {occ?.icon} {occ?.label} · <span className="text-muted num">{fmtDate(o.for_date)}</span>
+                </p>
+                <button type="button" className="icon-btn text-muted" aria-label="מחיקה מההיסטוריה" onClick={() => outfitsApi.remove(o.id)}>
+                  <Trash2 size={16} />
+                </button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto">
+                {its.map((it) => (
+                  <ItemImage key={it.id} item={it} className="w-16 h-16 shrink-0" rounded="rounded-xl" />
+                ))}
+                {its.length === 0 && <p className="text-[13px] text-muted">הפריטים נמחקו מהארון</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}

@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { Bell, BellOff, Car, ListChecks, Loader2, RotateCcw, Scale, Send, Share, ShoppingCart, SquarePlus, Ticket, UtensilsCrossed } from "lucide-react";
+import { Bell, BellOff, Car, ListChecks, Loader2, RotateCcw, Scale, Send, Share, Shirt, ShoppingCart, SquarePlus, Ticket, UtensilsCrossed } from "lucide-react";
 import { toast } from "sonner";
 import { isDemoMode, supabase } from "../lib/supabase";
 import { table } from "../lib/db";
 import { currentSubscription, disablePush, enablePush, isIOS, isStandalone, loadPrefs, pushSupported, savePrefs, sendTest } from "../lib/push";
 import { useNutritionHidden } from "../lib/nutritionVisibility";
-import { DEFAULT_TABS, SECTIONS, SECTION_ORDER, useTabs } from "../lib/sections";
+import { useFashionHidden } from "../lib/fashionVisibility";
+import { DEFAULT_TABS, SECTIONS, SECTION_ORDER, useHiddenSections, useTabs } from "../lib/sections";
 import { Switch } from "./ui";
 
 // שעות ברירת מחדל, כמו DEFAULT_TIMES ב-supabase/functions/notify
-const DEFAULT_TIMES = { weight_time: "08:00", food_time: "20:00" };
+const DEFAULT_TIMES = { weight_time: "08:00", food_time: "20:00", outfit_time: "07:30" };
 
 const KINDS = [
   { key: "vouchers", label: "שוברים שפגים", hint: "בבוקר: שבוע לפני, יום לפני וביום עצמו", icon: Ticket },
@@ -18,7 +19,10 @@ const KINDS = [
   { key: "shopping", label: "קניות", hint: "כשמישהו אחר מוסיף פריטים לרשימה", icon: ShoppingCart },
   { key: "weight", label: "שקילה יומית", hint: "אם עוד לא נרשם משקל להיום", time: "weight_time", icon: Scale },
   { key: "food", label: "יומן אוכל", hint: "כמה נשאר להיום, או תזכורת אם לא נרשם כלום", time: "food_time", icon: UtensilsCrossed },
+  // optIn: כבוי עד שמפעילים במפורש (שדה חסר = כבוי), בניגוד לשאר שדלוקים כברירת מחדל
+  { key: "outfit", label: "מה ללבוש היום", hint: "בבוקר: תלבושת מהארון שלך לפי מזג האוויר והיום בשבוע", time: "outfit_time", icon: Shirt, optIn: true },
 ];
+export const prefOn = (prefs, key, optIn) => (optIn ? prefs?.[key] === true : prefs?.[key] !== false);
 const DEFAULT_PREFS = { vouchers: true, cars: true, tasks: true, shopping: true, weight: true, food: true };
 
 export function NotificationSettings() {
@@ -26,7 +30,8 @@ export function NotificationSettings() {
   const [prefs, setPrefs] = useState(null);
   const [busy, setBusy] = useState(false);
   const [nutritionHidden] = useNutritionHidden();
-  const kinds = nutritionHidden ? KINDS.filter((k) => k.key !== "weight" && k.key !== "food") : KINDS;
+  const [fashionHidden] = useFashionHidden();
+  const kinds = KINDS.filter((k) => !(nutritionHidden && (k.key === "weight" || k.key === "food")) && !(fashionHidden && k.key === "outfit"));
 
   useEffect(() => {
     (async () => {
@@ -115,7 +120,7 @@ export function NotificationSettings() {
         {state === "on" && prefs && (
           <div className="divide-y">
             {kinds.map((k) => {
-              const on = prefs[k.key] !== false;
+              const on = prefOn(prefs, k.key, k.optIn);
               return (
                 <div key={k.key} className="px-4 py-3">
                   <div className="flex items-center gap-3 min-h-[40px]">
@@ -214,8 +219,8 @@ export function ProfileName({ user }) {
 // הסרגל התחתון: בוחרים אילו שלושה מדורים יושבים בין "בית" ל"עוד"
 export function TabBarSettings() {
   const [tabs, setTabs] = useTabs();
-  const [nutritionHidden] = useNutritionHidden();
-  const options = SECTION_ORDER.filter((k) => !(k === "nutrition" && nutritionHidden));
+  const hidden = useHiddenSections();
+  const options = SECTION_ORDER.filter((k) => !hidden.includes(k));
   const pick = (slot, key) => {
     const next = [...tabs];
     const dup = next.indexOf(key);
@@ -291,6 +296,39 @@ export function NutritionVisibility({ user }) {
         <span className="block text-[13px] text-muted">{hidden ? "מוסתר: בלי שאלת המשקל בבית ובלי תזכורות. הנתונים נשמרים" : "מוצג באפליקציה, עם שאלת המשקל היומית"}</span>
       </p>
       <Switch on={!hidden} onChange={toggle} label="להציג תזונה ומשקל" disabled={busy} />
+    </div>
+  );
+}
+
+// הצגה/הסתרה של "אופנה" במכשיר הזה. הסתרה מכבה גם את התראת הבוקר "מה ללבוש היום"
+export function FashionVisibility() {
+  const [hidden, setHidden] = useFashionHidden();
+  const [busy, setBusy] = useState(false);
+  const toggle = async (show) => {
+    setBusy(true);
+    setHidden(!show);
+    try {
+      if (!show && !isDemoMode && pushSupported() && (await currentSubscription())) {
+        const p = (await loadPrefs()) ?? {};
+        if (p.outfit) await savePrefs({ ...p, outfit: false });
+      }
+      toast.success(show ? "אופנה חזרה לאפליקציה" : "אופנה הוסתרה, בלי התראת בוקר. הארון נשמר");
+    } catch (e) {
+      toast.error(e.message || "לא נשמר");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex items-center gap-3 px-4 min-h-[64px]">
+      <span className="grid place-items-center w-10 h-10 rounded-full bg-raised shrink-0">
+        <Shirt size={19} />
+      </span>
+      <p className="flex-1 text-[15px]">
+        <span className="block font-medium">אופנה</span>
+        <span className="block text-[13px] text-muted">{hidden ? "מוסתר במכשיר הזה. הארון שלך נשמר" : "הארון שלך ותלבושת יומית"}</span>
+      </p>
+      <Switch on={!hidden} onChange={toggle} label="להציג אופנה" disabled={busy} />
     </div>
   );
 }

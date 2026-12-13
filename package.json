@@ -7,7 +7,9 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "import:base44": "node scripts/import-base44.mjs"
+    "import:base44": "node scripts/import-base44.mjs",
+    "build:clothes-vision": "node scripts/build-clothes-embeddings.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",

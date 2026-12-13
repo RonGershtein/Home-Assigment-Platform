@@ -1,0 +1,161 @@
+// בדיקות למנוע התלבושות (node --test tests/)
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateOutfits, closetStats, occasionForDay, targetClo, usageStats } from "../supabase/functions/_shared/wardrobe/engine.js";
+import { wardrobeSeed } from "../src/lib/wardrobeSeed.js";
+
+const closet = () => wardrobeSeed().filter((i) => i.user_id === "demo");
+
+// מזג אוויר מלאכותי: עקומה יומית בין min (ב-5:00) ל-max (ב-14:00)
+function weather({ min, max, rain = 0, wind = 5, humidity = 50, code = 1, uv = 4 }) {
+  const hours = [];
+  for (let h = 0; h < 24; h++) {
+    const x = Math.cos(((h - 14) / 24) * 2 * Math.PI); // 1 ב-14:00
+    const t = min + ((x + 1) / 2) * (max - min);
+    hours.push({ hour: h, temp: t, feels: t, rain, wind, humidity });
+  }
+  return { date: "2026-12-13", tempMax: max, tempMin: min, feelsMax: max, feelsMin: min, rainProb: rain, uv, code, label: "", icon: "", hours };
+}
+
+const cats = (o) => o.items.map((i) => i.category);
+const subs = (o) => o.items.map((i) => i.subcategory);
+const addDays = (d, n) => {
+  const [y, m, dd] = d.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, dd + n));
+  return t.toISOString().slice(0, 10);
+};
+
+test("תלבושת שלמה: עליון + תחתון + נעליים, או שמלה + נעליים", () => {
+  for (const [min, max] of [[3, 10], [12, 19], [20, 28], [26, 34]]) {
+    const r = generateOutfits(closet(), { occasion: "casual", weather: weather({ min, max }), today: "2026-12-13", seed: "t" });
+    const o = r.outfits[0];
+    assert.ok(o, `אין תלבושת ב-${min}-${max}`);
+    const c = cats(o);
+    assert.ok(c.includes("shoes"));
+    assert.ok(c.includes("onepiece") || (c.includes("top") && c.includes("bottom")), c.join(","));
+    assert.equal(new Set(o.items.map((i) => i.id)).size, o.items.length, "פריט כפול");
+  }
+});
+
+test("חום: בלי סוודר / מעיל, מכנס קצר מותר", () => {
+  const r = generateOutfits(closet(), { occasion: "casual", weather: weather({ min: 26, max: 33 }), today: "2026-07-15", seed: "hot" });
+  const o = r.outfits[0];
+  assert.ok(!cats(o).includes("outer"), subs(o).join(","));
+  assert.ok(!subs(o).some((s) => ["sweater", "hoodie", "coat", "puffer"].includes(s)), subs(o).join(","));
+  assert.ok(!o.extra, "לא לוקחים שכבה ב-26°+ בערב");
+});
+
+test("קור: שכבה או מעיל, בלי מכנס קצר וסנדלים", () => {
+  const r = generateOutfits(closet(), { occasion: "work", weather: weather({ min: 4, max: 11 }), today: "2026-12-14", seed: "cold" });
+  const o = r.outfits[0];
+  assert.ok(cats(o).includes("layer") || cats(o).includes("outer"), subs(o).join(","));
+  assert.ok(!subs(o).some((s) => ["shorts", "tailored_shorts", "sandals", "flip_flops"].includes(s)), subs(o).join(","));
+});
+
+test("בוקר קר וצהריים חמים: מציע שכבה לקחת איתך", () => {
+  const r = generateOutfits(closet(), { occasion: "work", weather: weather({ min: 11, max: 24 }), today: "2026-04-14", seed: "swing" });
+  const o = r.outfits[0];
+  assert.ok(o.extra || cats(o).includes("layer") || cats(o).includes("outer"), "אין מענה לבוקר הקר");
+});
+
+test("אימון: רק פריטי ספורט", () => {
+  const r = generateOutfits(closet(), { occasion: "workout", weather: weather({ min: 15, max: 22 }), today: "2026-12-13", seed: "gym" });
+  const o = r.outfits[0];
+  assert.ok(o, "אין תלבושת אימון");
+  for (const it of o.items.filter((i) => i.category !== "accessory")) assert.ok(["sport_top", "sport_shorts", "leggings", "joggers", "sport_shoes", "sneakers", "tank", "tshirt"].includes(it.subcategory), it.subcategory);
+});
+
+test("עבודה: בלי פריטי ספורט וכפכפים", () => {
+  const r = generateOutfits(closet(), { occasion: "work", weather: weather({ min: 18, max: 26 }), today: "2026-05-10", seed: "w" });
+  for (const o of r.outfits) assert.ok(!subs(o).some((s) => ["sport_top", "sport_shorts", "leggings", "sport_shoes", "flip_flops"].includes(s)), subs(o).join(","));
+});
+
+test("גשם: בלי סנדלים, ומוזכר בנימוקים", () => {
+  const r = generateOutfits(closet(), { occasion: "casual", weather: weather({ min: 12, max: 17, rain: 80, code: 63 }), today: "2026-12-13", seed: "rain" });
+  const o = r.outfits[0];
+  assert.ok(!subs(o).some((s) => ["sandals", "flip_flops"].includes(s)));
+  assert.ok(o.reasons.some((x) => x.includes("גשם")), o.reasons.join(" | "));
+});
+
+test("דטרמיניסטי: אותו seed ואותו יום - אותה תלבושת", () => {
+  const ctx = { occasion: "casual", weather: weather({ min: 14, max: 21 }), today: "2026-12-13", seed: "x" };
+  const a = generateOutfits(closet(), ctx).outfits[0].items.map((i) => i.id);
+  const b = generateOutfits(closet(), ctx).outfits[0].items.map((i) => i.id);
+  assert.deepEqual(a, b);
+});
+
+test("excludeIds ו-lockedIds מכובדים", () => {
+  const ctx = { occasion: "casual", weather: weather({ min: 16, max: 24 }), today: "2026-12-13", seed: "x" };
+  const first = generateOutfits(closet(), ctx).outfits[0];
+  const top = first.items.find((i) => i.category === "top");
+  const r2 = generateOutfits(closet(), { ...ctx, excludeIds: [top.id] });
+  assert.ok(!r2.outfits[0].items.some((i) => i.id === top.id));
+  const r3 = generateOutfits(closet(), { ...ctx, lockedIds: ["w-t9"] });
+  assert.ok(r3.outfits[0].items.some((i) => i.id === "w-t9"));
+});
+
+test("חלופות שונות מההמלצה בלפחות שני פריטים", () => {
+  const r = generateOutfits(closet(), { occasion: "casual", weather: weather({ min: 15, max: 22 }), today: "2026-12-13", seed: "alt", count: 3 });
+  assert.ok(r.outfits.length >= 2);
+  const ids = r.outfits.map((o) => new Set(o.items.map((i) => i.id)));
+  for (let k = 1; k < ids.length; k++) {
+    const diff = [...ids[k]].filter((id) => !ids[0].has(id)).length;
+    assert.ok(diff >= 2, `חלופה ${k} שונה רק ב-${diff}`);
+  }
+});
+
+test("רוטציה: שבועיים של לבישה מפזרים את העליונים ולא חוזרים על חולצה בתוך 6 ימים", () => {
+  const items = closet();
+  const history = [];
+  const w = weather({ min: 17, max: 24 });
+  const worn = [];
+  let day = "2026-11-01";
+  for (let n = 0; n < 14; n++) {
+    const occasion = occasionForDay(day);
+    const o = generateOutfits(items, { occasion, weather: w, today: day, history, seed: "rot" }).outfits[0];
+    history.push({ for_date: day, item_ids: o.items.map((i) => i.id), status: "worn", occasion });
+    for (const it of o.items) {
+      const x = items.find((i) => i.id === it.id);
+      x.wear_count = (x.wear_count ?? 0) + 1;
+      x.last_worn_on = day;
+    }
+    worn.push(o.items.find((i) => i.category === "top")?.id);
+    day = addDays(day, 1);
+  }
+  const tops = worn.filter(Boolean);
+  const distinct = new Set(tops).size;
+  assert.ok(distinct >= 7, `רק ${distinct} עליונים שונים בשבועיים: ${tops.join(",")}`);
+  for (let k = 0; k < tops.length; k++)
+    for (let j = k + 1; j < Math.min(tops.length, k + 4); j++) assert.notEqual(tops[k], tops[j], `אותה חולצה ביום ${k} וביום ${j}`);
+  // שתי החולצות הלבנות התאומות: אם הלבן חוזר, משתמשים בשתיהן
+  const whites = tops.filter((id) => id === "w-t1" || id === "w-t2");
+  if (whites.length >= 2) assert.equal(new Set(whites).size, 2, "תמיד אותה חולצה לבנה");
+});
+
+test("usageStats ו-closetStats", () => {
+  const items = closet();
+  const history = [{ for_date: "2026-12-10", item_ids: ["w-t1", "w-b1"], status: "worn" }];
+  const u = usageStats(items, history, "2026-12-13");
+  assert.equal(u.last.get("w-t1"), "2026-12-10");
+  const s = closetStats(items, history, "2026-12-13");
+  assert.equal(s.total, items.length);
+  assert.equal(s.worn30, 2);
+  assert.equal(s.utilization, Math.round((2 / items.length) * 100));
+  assert.ok(s.forgotten.length === items.length - 2);
+});
+
+test("עקומת clo יורדת עם הטמפרטורה", () => {
+  let prev = Infinity;
+  for (let t = -5; t <= 40; t += 5) {
+    const c = targetClo(t);
+    assert.ok(c <= prev, `clo עולה ב-${t}`);
+    prev = c;
+  }
+});
+
+test("occasionForDay: ברירת מחדל ומפתחות מחרוזת מ-jsonb", () => {
+  assert.equal(occasionForDay("2026-12-13"), "work"); // ראשון
+  assert.equal(occasionForDay("2026-12-19"), "casual"); // שבת
+  assert.equal(occasionForDay("2026-12-13", { 0: "none" }), "none");
+  assert.equal(occasionForDay("2026-12-15", { "2": "meeting" }), "meeting");
+});

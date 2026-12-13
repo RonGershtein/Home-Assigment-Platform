@@ -1,0 +1,2006 @@
+{
+  "_meta": {
+    "version": "2026-12-13",
+    "notes": [
+      "Temperatures are FEELS-LIKE (apparent) degrees C unless stated. Compute with Steadman/BoM: AT = Ta + 0.33*e - 0.70*ws - 4.00 (e = vapour pressure hPa, ws = wind m/s at 10 m), or use the forecast provider's feels_like.",
+      "clo values: ASHRAE 55 (Table 5.2.2.2B) / ISO 9920 garment values where available; outerwear values marked approx are engineering estimates from ISO 9920-style tables and should be treated as +/-0.1.",
+      "Ensemble clo = simple sum of garment clo (ASHRAE simple-sum). Optional ISO 9920 correction: Icl = 0.161 + 0.835 * sum(Iclu).",
+      "targetClo is for light outdoor activity (walking ~4 km/h) and is anchored on the UTCI clothing model (Havenith et al. 2012), Icl = 1.372 - 0.01866*T - 0.0004849*T^2 - 0.000009333*T^3, clamped to [0.3, 2.0], then widened to a practical range. Coefficients came from a secondary source; verify against the paper.",
+      "Ensemble clo always includes implicitBaseClo (underwear + socks + shoes ~0.08) even if those items are not tagged. Examples: shorts+tee = 0.24; jeans+tee = 0.40; jeans+tee+overshirt = 0.74; jeans+tee+sweater+leather jacket = 1.16; + wool coat instead = 1.36.",
+      "Warm-band targets are set below the UTCI model on purpose: in the heat, comfort is limited by sweating/airflow, not insulation, and observed Israeli practice (shorts+tee from ~24C) is the better guide."
+    ],
+    "implicitBaseClo": 0.08
+  },
+  "clo": {
+    "underwear_basic": 0.04,
+    "bra": 0.01,
+    "socks_ankle": 0.02,
+    "socks_calf": 0.03,
+    "socks_knee_thick": 0.06,
+    "pantyhose_tights": 0.02,
+    "tights_thick_wool": 0.1,
+    "thermal_top_long": 0.2,
+    "thermal_bottom_long": 0.15,
+    "tank_top_sleeveless": 0.1,
+    "tshirt": 0.08,
+    "tshirt_heavy_or_longsleeve_tee": 0.14,
+    "polo_knit_short_sleeve": 0.17,
+    "shirt_short_sleeve": 0.19,
+    "blouse_light": 0.15,
+    "shirt_long_sleeve": 0.25,
+    "shirt_flannel_or_overshirt": 0.34,
+    "sweatshirt_hoodie": 0.34,
+    "sweater_thin_knit": 0.25,
+    "sweater_thick": 0.36,
+    "cardigan_thin": 0.22,
+    "vest_knit_sleeveless": 0.13,
+    "fleece_midlayer": 0.36,
+    "shorts_short": 0.06,
+    "shorts_walking_bermuda": 0.08,
+    "skirt_thin": 0.14,
+    "skirt_thick": 0.23,
+    "trousers_thin_linen_or_chino_light": 0.15,
+    "jeans_or_trousers_thick": 0.24,
+    "sweatpants": 0.28,
+    "leggings": 0.1,
+    "jumpsuit_thin": 0.3,
+    "dress_sleeveless_thin": 0.23,
+    "dress_short_sleeve_thin": 0.29,
+    "dress_long_sleeve_thin": 0.33,
+    "dress_long_sleeve_thick_knit": 0.47,
+    "blazer_unstructured_thin": 0.36,
+    "blazer_or_suit_jacket_thick": 0.44,
+    "jacket_light_windbreaker_approx": 0.3,
+    "jacket_denim_approx": 0.35,
+    "jacket_leather_approx": 0.4,
+    "jacket_bomber_or_shacket_approx": 0.4,
+    "trench_or_rain_mac_approx": 0.45,
+    "coat_wool_approx": 0.6,
+    "puffer_light_approx": 0.55,
+    "puffer_heavy_or_parka_approx": 0.8,
+    "scarf_approx": 0.05,
+    "beanie_approx": 0.03,
+    "gloves_approx": 0.03,
+    "sandals": 0.02,
+    "sneakers_or_shoes": 0.02,
+    "loafers": 0.02,
+    "boots_ankle": 0.05,
+    "boots_tall": 0.1,
+    "_ensembles_reference_ASHRAE55": {
+      "walking_shorts_short_sleeve_shirt": 0.36,
+      "trousers_short_sleeve_shirt": 0.57,
+      "trousers_long_sleeve_shirt": 0.61,
+      "trousers_long_sleeve_shirt_suit_jacket": 0.96,
+      "trousers_long_sleeve_shirt_sweater_tshirt": 1.01,
+      "knee_skirt_short_sleeve_shirt_pantyhose_sandals": 0.54,
+      "knee_skirt_long_sleeve_shirt_full_slip": 0.67,
+      "sweatpants_long_sleeve_sweatshirt": 0.74
+    }
+  },
+  "materialWarmthModifier": {
+    "_doc": "Multiply the garment base clo by this factor (only when the item's own warmth 1-5 tag is missing), or use to bias choice. Also flags for weather rules.",
+    "linen": {
+      "factor": 0.85,
+      "breathable": true,
+      "season": [
+        "summer"
+      ],
+      "wrinkles": true
+    },
+    "seersucker": {
+      "factor": 0.85,
+      "breathable": true,
+      "season": [
+        "summer"
+      ]
+    },
+    "cotton": {
+      "factor": 1.0,
+      "breathable": true,
+      "season": [
+        "all"
+      ],
+      "holdsSweat": true
+    },
+    "chambray": {
+      "factor": 0.95,
+      "breathable": true,
+      "season": [
+        "spring",
+        "summer"
+      ]
+    },
+    "viscose_rayon": {
+      "factor": 0.9,
+      "breathable": true,
+      "season": [
+        "summer"
+      ]
+    },
+    "silk": {
+      "factor": 0.9,
+      "breathable": true,
+      "showsSweat": true,
+      "season": [
+        "all"
+      ]
+    },
+    "polyester": {
+      "factor": 1.0,
+      "breathable": false,
+      "season": [
+        "all"
+      ],
+      "note": "regular polyester is clammy in humid heat; performance poly fine for sport"
+    },
+    "performance_synthetic": {
+      "factor": 0.9,
+      "wicking": true,
+      "season": [
+        "all"
+      ],
+      "sportOnly": true
+    },
+    "denim": {
+      "factor": 1.1,
+      "season": [
+        "all"
+      ],
+      "heavyInHeat": true
+    },
+    "wool": {
+      "factor": 1.3,
+      "season": [
+        "autumn",
+        "winter"
+      ]
+    },
+    "merino": {
+      "factor": 1.15,
+      "season": [
+        "autumn",
+        "winter",
+        "spring"
+      ]
+    },
+    "cashmere": {
+      "factor": 1.35,
+      "season": [
+        "winter"
+      ]
+    },
+    "flannel": {
+      "factor": 1.3,
+      "season": [
+        "winter"
+      ]
+    },
+    "corduroy": {
+      "factor": 1.25,
+      "season": [
+        "autumn",
+        "winter"
+      ]
+    },
+    "tweed": {
+      "factor": 1.35,
+      "season": [
+        "winter"
+      ]
+    },
+    "fleece": {
+      "factor": 1.3,
+      "season": [
+        "winter"
+      ]
+    },
+    "velvet": {
+      "factor": 1.2,
+      "season": [
+        "winter"
+      ],
+      "formalBoost": 1
+    },
+    "leather": {
+      "factor": 1.1,
+      "windproof": true,
+      "rainOk": "light",
+      "season": [
+        "autumn",
+        "winter",
+        "spring"
+      ]
+    },
+    "suede": {
+      "factor": 1.1,
+      "rainOk": false,
+      "season": [
+        "autumn",
+        "winter",
+        "spring"
+      ]
+    },
+    "shearling": {
+      "factor": 1.6,
+      "season": [
+        "winter"
+      ]
+    },
+    "down": {
+      "factor": 1.0,
+      "season": [
+        "winter"
+      ]
+    },
+    "nylon_technical": {
+      "factor": 1.0,
+      "windproof": true,
+      "rainOk": true,
+      "season": [
+        "all"
+      ]
+    },
+    "satin": {
+      "factor": 0.95,
+      "formalBoost": 1,
+      "season": [
+        "all"
+      ]
+    },
+    "lace": {
+      "factor": 0.8,
+      "formalBoost": 1,
+      "season": [
+        "spring",
+        "summer"
+      ]
+    }
+  },
+  "warmthTagToClo": {
+    "_doc": "Fallback when only the user's warmth 1-5 tag exists: clo = base[category] * multiplier[warmth].",
+    "multiplier": {
+      "1": 0.6,
+      "2": 0.85,
+      "3": 1.0,
+      "4": 1.3,
+      "5": 1.7
+    }
+  },
+  "tempBands": [
+    {
+      "id": "scorching",
+      "label_he": "חם מאוד / שרב",
+      "min": 32,
+      "max": 99,
+      "targetClo": [
+        0.2,
+        0.4
+      ],
+      "guidance": "Minimum coverage, loose and light-colored natural fabrics (linen, light cotton). Shorts or skirt / light dress, sleeveless or t-shirt, sandals. No layers outdoors. If sharav (dry, dusty, very high UV) loose long linen and a hat beat bare skin for long sun exposure.",
+      "mustHave": [
+        "top:short_sleeve_or_sleeveless",
+        "bottom:shorts|skirt|dress|linen_trousers",
+        "shoes:open_or_breathable"
+      ],
+      "prefer": {
+        "materials": [
+          "linen",
+          "cotton",
+          "seersucker",
+          "viscose_rayon"
+        ],
+        "fit": [
+          "loose",
+          "regular"
+        ],
+        "colors": [
+          "light"
+        ]
+      },
+      "avoid": [
+        "outerwear",
+        "knitwear",
+        "warmth>=3",
+        "denim_jacket",
+        "jeans_heavy",
+        "wool",
+        "leather",
+        "polyester_nonperformance",
+        "tight_fit",
+        "boots"
+      ]
+    },
+    {
+      "id": "hot",
+      "label_he": "חם",
+      "min": 28,
+      "max": 32,
+      "targetClo": [
+        0.22,
+        0.45
+      ],
+      "guidance": "Shorts + t-shirt is the Israeli default; light long trousers (linen/chino) + short sleeve for work or evening. Dresses. Breathable shoes. Indoor-AC rule applies.",
+      "mustHave": [
+        "top:short_sleeve_or_sleeveless",
+        "shoes:any_breathable"
+      ],
+      "prefer": {
+        "materials": [
+          "linen",
+          "cotton",
+          "seersucker"
+        ],
+        "colors": [
+          "light",
+          "mid"
+        ]
+      },
+      "avoid": [
+        "outerwear",
+        "warmth>=3",
+        "wool",
+        "corduroy",
+        "fleece",
+        "boots",
+        "long_sleeve_heavy"
+      ]
+    },
+    {
+      "id": "warm",
+      "label_he": "חמים",
+      "min": 24,
+      "max": 28,
+      "targetClo": [
+        0.3,
+        0.6
+      ],
+      "guidance": "Short sleeves still. Shorts or long light trousers both fine ('long pants + short sleeve' is the classic combo here). Light long-sleeve shirt with rolled sleeves OK in the evening. Sneakers/loafers/sandals.",
+      "mustHave": [
+        "top:short_sleeve|light_long_sleeve"
+      ],
+      "prefer": {
+        "materials": [
+          "cotton",
+          "linen",
+          "chambray"
+        ]
+      },
+      "avoid": [
+        "coat",
+        "puffer",
+        "warmth>=4",
+        "heavy_knit"
+      ]
+    },
+    {
+      "id": "mild",
+      "label_he": "נעים",
+      "min": 20,
+      "max": 24,
+      "targetClo": [
+        0.38,
+        0.72
+      ],
+      "guidance": "Long trousers or jeans; t-shirt/short sleeve or light long-sleeve shirt. Carry a light open layer (overshirt, cardigan, unstructured blazer, denim jacket) if the evening drops below 20 or if indoors with AC. Closed shoes preferred.",
+      "mustHave": [
+        "bottom:long|midi_skirt|dress"
+      ],
+      "optionalLayer": [
+        "overshirt",
+        "cardigan_thin",
+        "blazer_unstructured",
+        "jacket_denim",
+        "jacket_light"
+      ],
+      "avoid": [
+        "shorts_short (unless casual/beach)",
+        "coat",
+        "puffer",
+        "warmth>=4"
+      ]
+    },
+    {
+      "id": "cool_mild",
+      "label_he": "קריר-נעים",
+      "min": 16,
+      "max": 20,
+      "targetClo": [
+        0.7,
+        0.95
+      ],
+      "guidance": "Long trousers; long sleeve or t-shirt + light layer (overshirt, light knit, denim/bomber jacket, trench). Closed shoes. This is Tel Aviv winter daytime and Israeli transitional-season evenings.",
+      "mustHave": [
+        "bottom:long",
+        "top:long_sleeve OR layer",
+        "shoes:closed"
+      ],
+      "layerRecipe": "base(tee or shirt) + one light layer (0.25-0.40 clo)",
+      "avoid": [
+        "shorts",
+        "sandals",
+        "sleeveless_without_layer",
+        "linen_only",
+        "puffer_heavy"
+      ]
+    },
+    {
+      "id": "cool",
+      "label_he": "קריר",
+      "min": 12,
+      "max": 16,
+      "targetClo": [
+        0.9,
+        1.15
+      ],
+      "guidance": "Sweater or sweatshirt (or shirt + knit) plus a light/medium jacket (leather, bomber, trench, denim over knit). Closed shoes or ankle boots. Typical Jerusalem winter day / coastal winter evening.",
+      "mustHave": [
+        "bottom:long",
+        "midlayer:knit|sweatshirt|flannel",
+        "outer:light_or_medium",
+        "shoes:closed"
+      ],
+      "avoid": [
+        "shorts",
+        "sandals",
+        "linen",
+        "sleeveless",
+        "warmth<=1 for top"
+      ]
+    },
+    {
+      "id": "cold",
+      "label_he": "קר",
+      "min": 7,
+      "max": 12,
+      "targetClo": [
+        1.1,
+        1.4
+      ],
+      "guidance": "Knit + real coat (wool coat, heavier jacket, light puffer). Boots or closed shoes, warm socks; scarf optional. Jerusalem winter evenings, Negev nights.",
+      "mustHave": [
+        "bottom:long_thick",
+        "midlayer:knit",
+        "outer:coat|puffer|heavy_jacket",
+        "shoes:closed|boots"
+      ],
+      "accessories": [
+        "scarf"
+      ],
+      "avoid": [
+        "shorts",
+        "sandals",
+        "linen",
+        "thin_trousers_only",
+        "light_windbreaker_as_only_outer"
+      ]
+    },
+    {
+      "id": "very_cold",
+      "label_he": "קר מאוד",
+      "min": 2,
+      "max": 7,
+      "targetClo": [
+        1.35,
+        1.7
+      ],
+      "guidance": "Thick knit + heavy coat/puffer, scarf, consider thermal base or tights under skirts. Boots.",
+      "mustHave": [
+        "outer:coat_wool|puffer",
+        "midlayer:thick_knit",
+        "shoes:boots|closed",
+        "bottom:long_thick_or_tights"
+      ],
+      "accessories": [
+        "scarf",
+        "beanie_optional",
+        "gloves_optional"
+      ],
+      "avoid": [
+        "anything warmth<=2 as outer",
+        "sandals",
+        "linen",
+        "cropped_without_layer"
+      ]
+    },
+    {
+      "id": "freezing",
+      "label_he": "קפוא (שלג בירושלים/חרמון)",
+      "min": -99,
+      "max": 2,
+      "targetClo": [
+        1.6,
+        2.2
+      ],
+      "guidance": "Thermal base + thick knit + heavy puffer/parka, hat, gloves, scarf, waterproof boots. Rare in Israel outside Jerusalem snow days, the Golan and Hermon.",
+      "mustHave": [
+        "outer:puffer_heavy|parka",
+        "midlayer:thick_knit|fleece",
+        "accessories:hat,gloves,scarf",
+        "shoes:boots_waterproof"
+      ],
+      "avoid": [
+        "sneakers_canvas",
+        "suede_in_snow",
+        "skirt_without_thick_tights"
+      ]
+    }
+  ],
+  "activityAdjust": {
+    "_doc": "Shift effective temperature before picking a band.",
+    "sedentary_outdoor": -2,
+    "walking_commute": 0,
+    "running": 10,
+    "gym_indoor": "ignore_weather_use_indoor_22C_band_plus_commute_layer",
+    "yoga_indoor": "ignore_weather_use_indoor; light layer for warm-up/cool-down",
+    "hiking": 5,
+    "cycling": 5
+  },
+  "diurnal": {
+    "_doc": "Score the day against the hours the user is actually out (default 08:00-19:00; occasion can override e.g. evening events 19:00-24:00).",
+    "slots": {
+      "morning": [
+        7,
+        10
+      ],
+      "midday": [
+        11,
+        16
+      ],
+      "evening": [
+        17,
+        23
+      ]
+    },
+    "baseOutfitRule": "Choose the base outfit (all items except the removable layer) so that its clo fits the targetClo of the WARMEST slot the person is out in; then cover colder slots with a removable layer.",
+    "layerRule": "deficit = targetClo(coldest slot).mid - baseClo. If deficit >= 0.15 add a removable layer whose clo is closest to deficit.",
+    "carryThresholdSwingC": 6,
+    "strongSwingC": 10,
+    "removableLayerTypes": [
+      "overshirt",
+      "cardigan",
+      "zip_hoodie",
+      "blazer_unstructured",
+      "jacket_denim",
+      "jacket_light",
+      "trench",
+      "light_puffer"
+    ],
+    "removableLayerPrefs": {
+      "openFront": 1.0,
+      "packable_or_tieable": 0.5,
+      "pulloverPenalty": -0.3,
+      "heavyCoatAsCarryPenalty": -0.6
+    },
+    "messages_he": {
+      "carry": "כדאי לקחת שכבה קלה לערב (צפוי {eveningTemp}°)",
+      "morningCold": "בבוקר קר ({morningTemp}°) - שכבה שאפשר להוריד בצהריים",
+      "eveningEvent": "האירוע בערב: ההמלצה לפי {eveningTemp}°"
+    },
+    "eveningEventRule": "If occasion is evening (wedding, dinner, night_out, date) use evening slot as primary; if outdoor venue and evening feels-like < 20 add a layer that matches formality (blazer, shawl/wrap, leather jacket, cardigan).",
+    "israelTypicalSwingC": {
+      "telAviv_summer": 6,
+      "telAviv_winter": 8,
+      "jerusalem_summer": 10,
+      "jerusalem_winter": 6,
+      "negev_summer": 13,
+      "negev_winter": 11,
+      "eilat": 11,
+      "north_inland": 12
+    }
+  },
+  "weatherModifiers": {
+    "indoorAC": {
+      "trigger": "occasion in [work_*, travel, restaurant, wedding_indoor] AND outdoor feelsLike >= 27",
+      "action": "add optional light layer (cardigan_thin, overshirt, blazer_unstructured, shawl) with clo 0.15-0.35; label 'למזגן'",
+      "note": "AC offices are typically set ~22-24C; women more often feel cold (Kingma & van Marken Lichtenbelt 2015, small-sample)."
+    },
+    "wind": [
+      {
+        "minKmh": 20,
+        "action": "prefer windproof outer (leather, nylon, trench, waxed); de-prefer open-knit outer, flowy short skirts; temp already handled via feels-like"
+      },
+      {
+        "minKmh": 35,
+        "action": "require windproof outer when feelsLike < 20; avoid hats without strap, very wide loose silhouettes"
+      }
+    ],
+    "rain": {
+      "trigger": "precipProb >= 40 OR precipMm >= 1",
+      "require": [
+        "outer:water_resistant (trench, rain jacket, nylon, waxed, leather-ok for light rain) when feelsLike < 22",
+        "shoes:closed"
+      ],
+      "avoid": [
+        "suede",
+        "canvas_light_sneakers",
+        "white_shoes",
+        "silk",
+        "floor_length_hems",
+        "light_linen_trousers_long"
+      ],
+      "note_he": "גשם צפוי - מטריה/מעיל עמיד למים, נעליים סגורות"
+    },
+    "humidity": {
+      "trigger": "relHumidity >= 65 AND feelsLike >= 25",
+      "prefer": [
+        "linen",
+        "seersucker",
+        "cotton_light",
+        "loose_fit",
+        "open_weave"
+      ],
+      "avoid": [
+        "polyester_nonperformance",
+        "tight_fit",
+        "silk (sweat marks)",
+        "grey_or_light_blue_jersey (sweat marks)",
+        "denim_heavy"
+      ],
+      "note": "Tel Aviv / coast July-Sept: 65-80% RH, nights 25C+."
+    },
+    "dryHeat_sharav": {
+      "trigger": "relHumidity <= 30 AND feelsLike >= 30",
+      "prefer": [
+        "loose_long_light_linen",
+        "hat",
+        "sunglasses",
+        "light_colors"
+      ],
+      "avoid": [
+        "dark_heavy_fabrics",
+        "tight_synthetic"
+      ]
+    },
+    "uv": {
+      "trigger": "uvIndex >= 8",
+      "suggest": [
+        "sunglasses",
+        "hat",
+        "light colors",
+        "loose sleeves/linen shirt for long outdoor time"
+      ],
+      "note": "Israeli summer UV routinely 9-11."
+    }
+  },
+  "israelClimate": {
+    "_doc": "Approximate monthly normals (C) from secondary sources; verify with IMS (ims.gov.il). [min, max]",
+    "telAviv_coast": {
+      "jan": [
+        10,
+        18
+      ],
+      "mar": [
+        12,
+        21
+      ],
+      "apr": [
+        14,
+        23
+      ],
+      "may": [
+        18,
+        26
+      ],
+      "jul": [
+        24,
+        31
+      ],
+      "aug": [
+        25,
+        31
+      ],
+      "oct": [
+        19,
+        28
+      ],
+      "nov": [
+        15,
+        24
+      ],
+      "dec": [
+        12,
+        20
+      ],
+      "humidity": "high, peaks Aug ~70%+",
+      "rainSeason": "Nov-Mar, heaviest Dec-Feb"
+    },
+    "jerusalem": {
+      "jan": [
+        6.7,
+        12.7
+      ],
+      "apr": [
+        11,
+        21
+      ],
+      "aug": [
+        20,
+        30
+      ],
+      "oct": [
+        16,
+        26
+      ],
+      "dec": [
+        8,
+        14
+      ],
+      "humidity": "dry summer ~50-60%, damp winter ~75%",
+      "notes": "~800 m; colder evenings, occasional snow every few years"
+    },
+    "haifa_north_coast": {
+      "jan": [
+        10,
+        17.5
+      ],
+      "aug": [
+        24,
+        31.6
+      ]
+    },
+    "beersheba_negev": {
+      "jan": [
+        7,
+        18
+      ],
+      "aug": [
+        21,
+        34.6
+      ],
+      "notes": "large diurnal swing, dry"
+    },
+    "eilat": {
+      "jan": [
+        10.6,
+        21.6
+      ],
+      "aug": [
+        27.6,
+        40.5
+      ]
+    },
+    "seasons": {
+      "winter": "Dec-Feb: rain bursts between mild sunny days; coast 10-20, Jerusalem 6-13.",
+      "spring": "Mar-May: volatile, sharav heat spikes to 35+ alternating with cool rainy days; dress per day, never per calendar.",
+      "summer": "Jun-Sep: hot, coast humid, interior dry; no rain; weddings season.",
+      "autumn": "Oct-Nov: summer-like days, cooler evenings; first rains late Oct-Nov. 'Long pants + short sleeve' by day, light layer at night."
+    },
+    "current": "2026-12-13 = early winter: coast highs ~19-21 / lows ~11-13; Jerusalem ~13/7. Rain likely on some days. Default recommendations: long trousers, knit or long sleeve, light-medium jacket; coat at night in Jerusalem."
+  },
+  "colorRules": {
+    "_doc": "Map each item's color tag to a family. Neutrals do not count toward the accent limit. Score is additive.",
+    "neutrals": [
+      "black",
+      "white",
+      "off_white",
+      "cream",
+      "ecru",
+      "grey",
+      "charcoal",
+      "navy",
+      "beige",
+      "camel",
+      "khaki",
+      "taupe",
+      "brown",
+      "chocolate",
+      "denim_blue"
+    ],
+    "semiNeutrals": [
+      "olive",
+      "burgundy",
+      "light_blue",
+      "stone",
+      "tan",
+      "rust"
+    ],
+    "hueAngles": {
+      "red": 0,
+      "tomato": 8,
+      "coral": 16,
+      "orange": 30,
+      "rust": 22,
+      "mustard": 48,
+      "yellow": 55,
+      "lime": 80,
+      "green": 120,
+      "olive": 70,
+      "mint": 150,
+      "teal": 175,
+      "turquoise": 180,
+      "light_blue": 205,
+      "cobalt": 220,
+      "blue": 225,
+      "navy": 230,
+      "lavender": 265,
+      "purple": 275,
+      "plum": 290,
+      "fuchsia": 320,
+      "pink": 340,
+      "burgundy": 345
+    },
+    "maxAccentColors": 2,
+    "maxTotalDistinctColors": 3,
+    "denimCountsAsNeutral": true,
+    "scores": {
+      "allNeutral": 2,
+      "oneAccentOnNeutrals": 4,
+      "twoAccentsAnalogous_lt45deg": 3,
+      "twoAccentsComplementary_150_210deg": 2,
+      "twoAccentsSplitOrTriadic_100_150deg": 1,
+      "twoAccentsOther": -2,
+      "threePlusAccents": -4,
+      "tonalSameHueDifferentLightness": 3,
+      "monochromeWithTextureContrast": 3,
+      "monochromeNoTextureContrast": 1,
+      "colorRepeatedInShoesOrAccessory": 1,
+      "twoBrightsHighSaturation": -2,
+      "neonPlusNeon": -4
+    },
+    "proportion_60_30_10": "Treat largest-area item (outer or dress, else bottom/top) as dominant 60, second as 30, accessory/shoes as 10. Bonus +1 if the accent color sits on the smallest-area item.",
+    "goodPairs": [
+      [
+        "navy",
+        "white"
+      ],
+      [
+        "navy",
+        "camel"
+      ],
+      [
+        "navy",
+        "grey"
+      ],
+      [
+        "navy",
+        "burgundy"
+      ],
+      [
+        "navy",
+        "light_blue"
+      ],
+      [
+        "navy",
+        "pink"
+      ],
+      [
+        "navy",
+        "olive"
+      ],
+      [
+        "navy",
+        "brown"
+      ],
+      [
+        "black",
+        "white"
+      ],
+      [
+        "black",
+        "camel"
+      ],
+      [
+        "black",
+        "grey"
+      ],
+      [
+        "black",
+        "red"
+      ],
+      [
+        "black",
+        "cream"
+      ],
+      [
+        "grey",
+        "pink"
+      ],
+      [
+        "grey",
+        "burgundy"
+      ],
+      [
+        "grey",
+        "light_blue"
+      ],
+      [
+        "grey",
+        "yellow"
+      ],
+      [
+        "olive",
+        "cream"
+      ],
+      [
+        "olive",
+        "white"
+      ],
+      [
+        "olive",
+        "navy"
+      ],
+      [
+        "olive",
+        "rust"
+      ],
+      [
+        "olive",
+        "brown"
+      ],
+      [
+        "brown",
+        "light_blue"
+      ],
+      [
+        "brown",
+        "cream"
+      ],
+      [
+        "brown",
+        "cobalt"
+      ],
+      [
+        "brown",
+        "denim_blue"
+      ],
+      [
+        "chocolate",
+        "pink"
+      ],
+      [
+        "chocolate",
+        "burgundy"
+      ],
+      [
+        "camel",
+        "white"
+      ],
+      [
+        "camel",
+        "denim_blue"
+      ],
+      [
+        "beige",
+        "white"
+      ],
+      [
+        "rust",
+        "denim_blue"
+      ],
+      [
+        "khaki",
+        "navy"
+      ],
+      [
+        "khaki",
+        "white"
+      ],
+      [
+        "purple",
+        "grey"
+      ],
+      [
+        "purple",
+        "brown"
+      ],
+      [
+        "cobalt",
+        "white"
+      ],
+      [
+        "yellow",
+        "navy"
+      ],
+      [
+        "green",
+        "navy"
+      ],
+      [
+        "pink",
+        "red"
+      ]
+    ],
+    "cautionPairs": {
+      "black+navy": {
+        "score": -1,
+        "allowIf": "clearly different lightness OR different texture OR navy on outer/shoes only",
+        "note": "modern stylists accept it when intentional"
+      },
+      "black+brown": {
+        "score": -1,
+        "allowIf": "clearly different value (light tan/cognac with black) OR chocolate trend 2026 styled deliberately",
+        "note": "traditional rule says never; current guidance relaxed"
+      },
+      "red+green": {
+        "score": -2,
+        "allowIf": "one is muted (olive/burgundy)",
+        "note": "reads 'holiday'"
+      },
+      "orange+pink_bright": {
+        "score": -1
+      },
+      "navy+dark_grey_nearly_same_value": {
+        "score": -1
+      },
+      "two_near_but_unmatched_neutrals": {
+        "score": -1,
+        "example": "cream top + off-white trousers slightly different; better: clear contrast or exact match"
+      }
+    },
+    "weddingRules": {
+      "avoidForGuests": [
+        "white",
+        "off_white",
+        "ivory",
+        "cream"
+      ],
+      "appliesTo": "women_guest; men white shirt fine"
+    },
+    "seasonalBias": {
+      "summer": {
+        "prefer": [
+          "white",
+          "cream",
+          "light_blue",
+          "beige",
+          "pastels",
+          "yellow"
+        ],
+        "weight": 0.5
+      },
+      "winter": {
+        "prefer": [
+          "chocolate",
+          "burgundy",
+          "charcoal",
+          "navy",
+          "camel",
+          "olive",
+          "plum",
+          "forest_green"
+        ],
+        "weight": 0.5
+      }
+    },
+    "research": "Moderately coordinated outfits are rated most fashionable (PLoS ONE 'Science of Style'); harmony rises with hue similarity but preference also depends on lightness contrast (Schloss & Palmer 2011). => reward one accent or tonal with lightness contrast, penalize both 'everything identical' (mild) and 'random clash' (strong)."
+  },
+  "patternRules": {
+    "patternTypes": [
+      "solid",
+      "stripe",
+      "check",
+      "plaid_tartan",
+      "gingham",
+      "houndstooth",
+      "floral",
+      "polka_dot",
+      "animal",
+      "geometric",
+      "graphic_print",
+      "camo",
+      "paisley"
+    ],
+    "scaleTag": [
+      "micro",
+      "small",
+      "medium",
+      "large"
+    ],
+    "boldPatterns": [
+      "large check",
+      "plaid_tartan large",
+      "floral large",
+      "animal",
+      "graphic_print",
+      "camo",
+      "paisley"
+    ],
+    "rules": [
+      {
+        "id": "max_patterns",
+        "maxPatternedItems": 2,
+        "penaltyPerExtra": -3,
+        "note": "accessories (scarf) may be a 3rd only if micro"
+      },
+      {
+        "id": "one_bold",
+        "maxBold": 1,
+        "penalty": -3
+      },
+      {
+        "id": "scale_contrast",
+        "if": "2 patterned items",
+        "require": "different scale (>=2 steps apart preferred)",
+        "bonusDifferent": 2,
+        "penaltySameScale": -2
+      },
+      {
+        "id": "type_contrast",
+        "if": "2 patterned items",
+        "sameTypeSameScale": -3,
+        "stripeOnStripe": -2,
+        "stripePlusCheck": 1,
+        "stripePlusFloral": 1,
+        "dotsPlusStripe": 1
+      },
+      {
+        "id": "shared_color",
+        "if": "2 patterned items",
+        "bonusIfShareColor": 2,
+        "penaltyIfNoShared": -1
+      },
+      {
+        "id": "solid_anchor",
+        "rule": "at least one of top/bottom solid",
+        "bonus": 1
+      },
+      {
+        "id": "animal_as_neutral",
+        "rule": "a single animal-print item behaves like a neutral (leopard/snake shoes, bag, skirt)",
+        "score": 1
+      },
+      {
+        "id": "pattern_formality",
+        "rule": "graphic tees/camo cap formality at 2"
+      }
+    ]
+  },
+  "textureRules": {
+    "rules": [
+      {
+        "id": "contrast",
+        "rule": ">=2 distinct textures (e.g. knit + denim, leather + cotton, suede + wool) bonus +1; required for monochrome bonus"
+      },
+      {
+        "id": "sheen",
+        "rule": "max one high-sheen item (satin, patent, sequin) in daytime casual; up to two in evening/wedding"
+      },
+      {
+        "id": "season_coherence",
+        "rule": "do not mix strongly summer (linen, seersucker, straw) with strongly winter (tweed, shearling, flannel, corduroy) in one outfit: -2"
+      },
+      {
+        "id": "leather_on_leather",
+        "rule": "allowed if colors differ in value or one piece is small; full leather look only for night_out"
+      }
+    ]
+  },
+  "silhouetteRules": {
+    "fitTags": [
+      "slim",
+      "fitted",
+      "regular",
+      "relaxed",
+      "oversized",
+      "wide",
+      "barrel",
+      "cropped",
+      "flare",
+      "straight"
+    ],
+    "rules": [
+      {
+        "id": "balance",
+        "if": "top oversized AND bottom slim/straight",
+        "score": 2
+      },
+      {
+        "id": "balance2",
+        "if": "bottom wide/barrel/flare AND top fitted/cropped/tucked",
+        "score": 2
+      },
+      {
+        "id": "all_slim",
+        "if": "top slim AND bottom slim",
+        "score": 0
+      },
+      {
+        "id": "double_volume",
+        "if": "top oversized AND bottom wide/barrel",
+        "score": -1,
+        "note": "2026 relaxed trend makes this acceptable for casual; -2 for work/formal; neutralized if layer is cropped or the top is tucked"
+      },
+      {
+        "id": "regular_regular",
+        "score": 1
+      },
+      {
+        "id": "long_over_long",
+        "if": "long coat over long dress/maxi",
+        "score": 0,
+        "note": "fine; maxi coats trending AW26"
+      },
+      {
+        "id": "cropped_layer",
+        "if": "cropped jacket over high-waist bottom",
+        "score": 1
+      }
+    ]
+  },
+  "formalityRules": {
+    "scale": {
+      "1": "loungewear/athleisure/beach",
+      "2": "casual (tee, jeans, sneakers)",
+      "3": "smart casual (shirt, chinos, knit, loafers, clean sneakers)",
+      "4": "business casual / dressy (blazer, dress trousers, dress, heels, leather shoes)",
+      "5": "formal (suit, evening dress)"
+    },
+    "outfitFormality": "round(mean of core items) with shoes weighted 1.0, top 1.0, bottom 1.0, outer 0.8",
+    "maxSpread": 2,
+    "spreadPenalty": {
+      "3": -3,
+      "4": -6
+    },
+    "highLowAllowed": [
+      "blazer + jeans",
+      "blazer + clean sneakers",
+      "tailored trousers + tee",
+      "dress + sneakers",
+      "knit polo + chinos + sneakers"
+    ],
+    "highLowForbidden": [
+      "suit + running shoes",
+      "evening dress + flip-flops (except beach wedding)",
+      "athletic shorts + blazer",
+      "sweatpants + leather dress shoes"
+    ]
+  },
+  "shoeRules": {
+    "byBottom": {
+      "shorts": [
+        "sandals",
+        "sneakers",
+        "loafers",
+        "espadrilles",
+        "boat_shoes"
+      ],
+      "jeans": [
+        "sneakers",
+        "boots",
+        "loafers",
+        "ankle_boots",
+        "ballet_flats",
+        "sandals_warm",
+        "heels"
+      ],
+      "chinos": [
+        "loafers",
+        "sneakers_clean",
+        "derby",
+        "boots",
+        "suede_shoes"
+      ],
+      "tailored_trousers": [
+        "loafers",
+        "derby",
+        "oxford",
+        "heels",
+        "ankle_boots",
+        "slim_sneakers_smart_casual"
+      ],
+      "skirt_dress": [
+        "sandals",
+        "heels",
+        "ballet_flats",
+        "sneakers",
+        "boots",
+        "mules",
+        "kitten_heels"
+      ],
+      "sweatpants_joggers": [
+        "sneakers",
+        "slides"
+      ],
+      "leggings_sport": [
+        "athletic_sneakers"
+      ]
+    },
+    "byFormality": {
+      "1": [
+        "slides",
+        "flip_flops",
+        "athletic_sneakers"
+      ],
+      "2": [
+        "sneakers",
+        "sandals",
+        "boots"
+      ],
+      "3": [
+        "clean_sneakers",
+        "loafers",
+        "suede",
+        "ankle_boots",
+        "ballet_flats"
+      ],
+      "4": [
+        "leather_loafers",
+        "derby",
+        "heels",
+        "dressy_sandals"
+      ],
+      "5": [
+        "oxford",
+        "patent",
+        "heels"
+      ]
+    },
+    "weather": {
+      "rain": "closed, no suede/canvas",
+      "feelsLike<16": "closed",
+      "feelsLike>=26": "open or breathable allowed",
+      "sand_beach": "sandals/slides"
+    },
+    "leatherMatching": {
+      "appliesFormalityMin": 3,
+      "rule": "belt color family = shoe color family (brown/tan vs black); bag optional",
+      "score": 1,
+      "mismatchPenalty": -1
+    },
+    "classicPairs": [
+      [
+        "navy suit",
+        "brown shoes"
+      ],
+      [
+        "grey suit",
+        "black or brown"
+      ],
+      [
+        "charcoal/black suit",
+        "black shoes"
+      ],
+      [
+        "navy chinos",
+        "any brown"
+      ],
+      [
+        "khaki chinos",
+        "brown/white sneakers"
+      ]
+    ]
+  },
+  "denimRules": {
+    "denimOnDenim": {
+      "allowIf": "wash contrast >= 2 steps (light top + dark bottom or vice versa) OR exact same wash",
+      "penaltyNearMatch": -2,
+      "bonusContrast": 1
+    },
+    "washes": [
+      "black",
+      "dark_indigo",
+      "mid",
+      "light",
+      "white"
+    ]
+  },
+  "occasions": {
+    "work_tech": {
+      "label_he": "עבודה (הייטק/משרד ישראלי)",
+      "formality": [
+        2,
+        3
+      ],
+      "ideal": 2.5,
+      "pieces": [
+        "jeans or chinos",
+        "t-shirt (plain, quality)",
+        "polo / knit polo",
+        "button-down or overshirt",
+        "clean sneakers",
+        "loafers",
+        "midi dress / skirt + top",
+        "light knit"
+      ],
+      "avoid": [
+        "sportswear",
+        "flip_flops",
+        "beachwear",
+        "ripped heavy distressed",
+        "graphic tees with text (mild)",
+        "suit+tie (overdressed)"
+      ],
+      "extras": [
+        "AC layer rule"
+      ]
+    },
+    "work_business_casual": {
+      "label_he": "עבודה (פגישה / לקוח / משרד רשמי)",
+      "formality": [
+        3,
+        4
+      ],
+      "ideal": 3.5,
+      "pieces": [
+        "tailored trousers or dark chinos",
+        "button-up shirt / blouse",
+        "fine knit",
+        "blazer (optional)",
+        "loafers / derbies / ankle boots / low heels",
+        "sheath or midi dress"
+      ],
+      "avoid": [
+        "shorts",
+        "sneakers_athletic",
+        "sandals_flat_casual",
+        "t-shirt_graphic",
+        "denim_light_distressed",
+        "very short hems",
+        "crop tops"
+      ]
+    },
+    "workout_gym": {
+      "label_he": "חדר כושר",
+      "formality": [
+        1,
+        1
+      ],
+      "pieces": [
+        "performance tee/tank",
+        "shorts / leggings / joggers",
+        "sports bra",
+        "athletic sneakers",
+        "zip/hoodie for commute"
+      ],
+      "avoid": [
+        "cotton_heavy (holds sweat)",
+        "jeans",
+        "non-athletic shoes",
+        "jewelry"
+      ],
+      "filter": "category=activewear only (except commute layer)"
+    },
+    "workout_run": {
+      "label_he": "ריצה",
+      "formality": [
+        1,
+        1
+      ],
+      "pieces": [
+        "wicking tee/singlet",
+        "running shorts/tights",
+        "running shoes",
+        "light shell if wind/rain",
+        "cap if sun"
+      ],
+      "avoid": [
+        "cotton",
+        "heavy layers"
+      ],
+      "weather": "dress for feelsLike + 10C"
+    },
+    "workout_yoga": {
+      "label_he": "יוגה / פילאטיס",
+      "formality": [
+        1,
+        1
+      ],
+      "pieces": [
+        "fitted stretch top",
+        "leggings / fitted shorts",
+        "light layer for savasana"
+      ],
+      "avoid": [
+        "loose shorts",
+        "jeans",
+        "stiff fabrics"
+      ]
+    },
+    "casual_day": {
+      "label_he": "יום רגיל / סידורים / קפה",
+      "formality": [
+        1,
+        3
+      ],
+      "ideal": 2,
+      "pieces": [
+        "jeans / shorts / skirt",
+        "t-shirt / shirt / knit",
+        "sneakers / sandals",
+        "overshirt / denim jacket"
+      ],
+      "avoid": [
+        "formality>=4 head-to-toe",
+        "evening fabrics (sequins, satin) in daytime"
+      ]
+    },
+    "restaurant_dinner": {
+      "label_he": "מסעדה / ארוחת ערב",
+      "formality": [
+        2,
+        4
+      ],
+      "ideal": 3,
+      "pieces": [
+        "dark jeans or chinos/trousers",
+        "shirt / nice knit / polo",
+        "dress / skirt + top",
+        "loafers / clean sneakers / boots / heels or flats",
+        "light jacket or blazer"
+      ],
+      "avoid": [
+        "athletic wear",
+        "flip_flops",
+        "worn-out tees"
+      ],
+      "timeSlot": "evening"
+    },
+    "night_out_bar": {
+      "label_he": "יציאה / בר",
+      "formality": [
+        2,
+        4
+      ],
+      "ideal": 3,
+      "pieces": [
+        "dark or black jeans",
+        "statement top / shirt",
+        "leather jacket",
+        "boots / sneakers / heels",
+        "slip/satin skirt",
+        "all-black looks"
+      ],
+      "avoid": [
+        "office-formal",
+        "athletic wear",
+        "hiking gear"
+      ],
+      "bonus": [
+        "one statement piece",
+        "leather",
+        "sheen allowed x2"
+      ],
+      "timeSlot": "evening_late"
+    },
+    "date": {
+      "label_he": "דייט",
+      "formality": [
+        2,
+        4
+      ],
+      "ideal": 3,
+      "pieces": [
+        "best-fitting jeans or trousers",
+        "nice shirt / knit / blouse",
+        "dress",
+        "clean shoes",
+        "one favorite/most-liked item"
+      ],
+      "avoid": [
+        "athletic wear",
+        "anything stained/worn",
+        "too formal for venue"
+      ],
+      "bonus": [
+        "items with high like-score",
+        "1 accent color"
+      ],
+      "timeSlot": "evening"
+    },
+    "wedding_event": {
+      "label_he": "חתונה / אירוע ערב",
+      "formality": [
+        3,
+        5
+      ],
+      "ideal": 4,
+      "pieces_men": [
+        "dress/chino trousers",
+        "dress shirt (open collar, no tie is normal in Israel)",
+        "blazer optional (outdoor summer: skip)",
+        "loafers / leather shoes / smart suede"
+      ],
+      "pieces_women": [
+        "midi/maxi dress",
+        "jumpsuit",
+        "dressy trousers + top",
+        "block heels / dressy flats / sandals",
+        "shawl or light layer for AC halls and outdoor late evening"
+      ],
+      "avoid": [
+        "white/ivory/cream (women guests)",
+        "jeans (mild: many Israelis do, but avoid as default)",
+        "sneakers_athletic",
+        "flip_flops",
+        "t-shirt",
+        "shorts",
+        "stilettos at outdoor/garden venue (soft ground)"
+      ],
+      "israelNotes": "Israeli weddings: evening (reception ~19:30-20:00, chuppah later), most guests smart casual to dressy, suits uncommon, ties rare; summer outdoor venues hot (~25-30C at night on coast) -> breathable fabrics; indoor halls AC-cold. Religious families: covered shoulders/knees.",
+      "timeSlot": "evening"
+    },
+    "beach_pool": {
+      "label_he": "ים / בריכה",
+      "formality": [
+        1,
+        1
+      ],
+      "pieces": [
+        "swimwear",
+        "cover-up / linen shirt / kaftan",
+        "shorts",
+        "slides / flip-flops / sandals",
+        "hat",
+        "sunglasses"
+      ],
+      "avoid": [
+        "closed shoes",
+        "denim",
+        "dark heavy fabrics",
+        "formality>=3"
+      ]
+    },
+    "travel": {
+      "label_he": "נסיעה / טיסה",
+      "formality": [
+        1,
+        3
+      ],
+      "ideal": 2,
+      "pieces": [
+        "stretch or relaxed trousers / joggers",
+        "soft tee or knit",
+        "zip hoodie or cardigan (plane AC)",
+        "slip-on sneakers",
+        "layer for destination weather"
+      ],
+      "avoid": [
+        "tight non-stretch",
+        "complicated lacing",
+        "heels",
+        "white trousers (stains)",
+        "belts/metal (security, mild)"
+      ],
+      "rule": "weather = max(origin, destination) layering; always include removable layer"
+    },
+    "shabbat_family_dinner": {
+      "label_he": "ארוחת שישי / שבת משפחתית",
+      "formality": [
+        2,
+        4
+      ],
+      "ideal": 3,
+      "pieces": [
+        "men: white or light button-up shirt, chinos/trousers or dark jeans",
+        "women: dress / skirt + top / nice trousers",
+        "loafers / clean shoes"
+      ],
+      "avoid": [
+        "athletic wear",
+        "beachwear",
+        "very revealing (if religious family)"
+      ],
+      "rules": [
+        "bonus +1 for white shirt (men) - Israeli Friday-night custom",
+        "if religious hosts: covered shoulders, knee-length+"
+      ],
+      "timeSlot": "evening"
+    },
+    "family_event_daytime": {
+      "label_he": "אירוע משפחתי (ברית / בר מצווה / יום הולדת)",
+      "formality": [
+        3,
+        4
+      ],
+      "ideal": 3,
+      "pieces": [
+        "shirt + chinos",
+        "dress",
+        "smart shoes"
+      ],
+      "avoid": [
+        "athletic",
+        "flip_flops",
+        "white dress (if it's someone else's celebration of a bride)"
+      ]
+    },
+    "home_lounge": {
+      "label_he": "בבית",
+      "formality": [
+        1,
+        1
+      ],
+      "pieces": [
+        "lounge pants",
+        "sweatshirt",
+        "tee"
+      ],
+      "avoid": []
+    }
+  },
+  "trends": {
+    "_doc": "Use as a small additive bonus (max +2 total) only; never override weather/occasion. Confidence: high = multiple authoritative sources; med = trade/data aggregator; low = blogs only.",
+    "currentSeason": "aw26",
+    "colorOfYear2026": {
+      "name": "Cloud Dancer",
+      "pantone": "11-4201 TCX",
+      "hex": "#F0EEE9",
+      "family": "off_white",
+      "source": "Pantone, Dec 4 2025",
+      "confidence": "high"
+    },
+    "ss26": {
+      "season": "Mar-Sep 2026",
+      "colors": {
+        "list": [
+          "cloud_dancer_off_white",
+          "white",
+          "black",
+          "chocolate_brown",
+          "beige",
+          "purple/lilac",
+          "cobalt/klein_blue",
+          "icy/cool_blue",
+          "butter/vanilla/popcorn_yellow",
+          "acacia_yellow_green",
+          "tomato/lava_red",
+          "lime_green",
+          "fuchsia",
+          "dusty_rose",
+          "teal_alexandrite",
+          "burnt_sienna",
+          "sage_green"
+        ],
+        "pantoneNYFW": [
+          "Acacia",
+          "Marina",
+          "Muskmelon",
+          "Alexandrite",
+          "Lava Falls",
+          "Dusty Rose",
+          "Tea Rose",
+          "Amaranth",
+          "Burnt Sienna",
+          "Burnished Lilac"
+        ],
+        "pantoneNYFWneutrals": [
+          "Coffee Bean",
+          "White Onyx",
+          "Angora",
+          "Sycamore",
+          "Sage Green",
+          "Rhodonite"
+        ],
+        "confidence": "med-high"
+      },
+      "pieces_women": [
+        "babydoll dress",
+        "lace skirt / lace details",
+        "sheer layers",
+        "voluminous blouse",
+        "poplin dress / shirtdress",
+        "bows",
+        "fringe",
+        "flowy dress",
+        "body-con silhouettes",
+        "structured blazer + relaxed piece"
+      ],
+      "pieces_men": [
+        "short shorts (above knee)",
+        "fluid / soft tailoring",
+        "short-sleeve shirts",
+        "college-style sweaters in yellow",
+        "ties and shirts revival",
+        "knee socks",
+        "track/sporty refs"
+      ],
+      "fits": [
+        "wide-leg / barrel denim",
+        "relaxed straight",
+        "fluid tailoring",
+        "shorter men's shorts"
+      ],
+      "materials": [
+        "linen",
+        "poplin",
+        "sheer/organza",
+        "lace",
+        "leather",
+        "raw/textured cotton"
+      ],
+      "patterns": [
+        "polka dots/spots",
+        "checks",
+        "animal (zebra, tiger)",
+        "florals",
+        "stripes"
+      ],
+      "footwear": [
+        "backless loafers / mules (Tod's, Bottega)",
+        "loafers",
+        "slim low-profile sneakers",
+        "ballet flats",
+        "minimalist sandals"
+      ],
+      "accessories": [
+        "brooches",
+        "bold gold jewelry",
+        "lace accessories"
+      ],
+      "out": [
+        "head-to-toe quiet luxury beige (fading, low-med)",
+        "skinny jeans as default (med)",
+        "chunky dad sneakers (low-med)",
+        "extreme puddle-length wide jeans (low)"
+      ]
+    },
+    "aw26": {
+      "season": "Oct 2026 - Feb 2027 (CURRENT)",
+      "colors": {
+        "list": [
+          "black",
+          "chocolate_brown (dominant)",
+          "white/ecru",
+          "charcoal",
+          "steel/smoke grey",
+          "taupe",
+          "midnight_navy",
+          "moss/burnt_olive",
+          "burgundy/oxblood/red_mahogany",
+          "jewel tones: ruby, amethyst, royal_purple/aubergine",
+          "marigold/ochre/mustard",
+          "pine_green",
+          "camel/caramel",
+          "fuchsia"
+        ],
+        "pantoneNYFW": [
+          "Muted Clay",
+          "Neptune Green",
+          "Green Envy",
+          "Arabian Spice",
+          "Foxglove",
+          "Festival Fuchsia",
+          "Red Mahogany",
+          "Acacia",
+          "All Aboard",
+          "Burnt Olive"
+        ],
+        "pantoneNYFWneutrals": [
+          "Egret",
+          "Candied Ginger",
+          "Toffee",
+          "Underworld"
+        ],
+        "confidence": "med-high"
+      },
+      "pieces_women": [
+        "fur / faux-fur trimmed coat",
+        "shearling",
+        "maxi coat",
+        "skirt suit",
+        "broad / sculpted shoulders (Glamoratti)",
+        "funnel-neck jacket",
+        "over-the-knee & tall boots",
+        "riding boots",
+        "ruffs / romantic collars",
+        "slight flare trousers"
+      ],
+      "pieces_men": [
+        "overcoat",
+        "leather jacket",
+        "blazer / slim suit (Celine)",
+        "dress shirts & ties",
+        "wide-leg trousers",
+        "stand-collar track jacket",
+        "straight-leg sweatpants",
+        "Americana / ski-meets-flight details"
+      ],
+      "fits": [
+        "wide-leg trousers (rising, ~1/3 of men's runway looks)",
+        "slim-straight / slight flare / bootcut returning",
+        "broad shoulders",
+        "defined waist",
+        "barrel jeans (still strong)"
+      ],
+      "materials": [
+        "suede (defining texture)",
+        "leather",
+        "satin",
+        "velvet (Opera aesthetic)",
+        "shearling",
+        "faux fur",
+        "poplin",
+        "chunky knit",
+        "tweed"
+      ],
+      "patterns": [
+        "checks / plaid / tartan (major)",
+        "animal print (leopard, snake, zebra)",
+        "winter florals",
+        "houndstooth"
+      ],
+      "footwear": [
+        "suede loafers with slimmer soles",
+        "tassel loafers",
+        "slim retro sneakers",
+        "jazz shoes / higher-vamp flats",
+        "kitten heels",
+        "tall & riding boots",
+        "western boots",
+        "square toes (low)"
+      ],
+      "accessories": [
+        "brooches",
+        "bold gold",
+        "scarves"
+      ],
+      "aesthetics": [
+        "Glamoratti (80s maximal)",
+        "Poetcore (bookish)",
+        "Khaki-coded / utility",
+        "Wilderkind (woodland)",
+        "Opera (velvet, drape)",
+        "Neo Deco"
+      ],
+      "out": [
+        "quiet-luxury minimalism (replaced by personality/maximalism)",
+        "skinny jeans as default",
+        "bulky chunky sneakers",
+        "logomania (low)"
+      ]
+    },
+    "israelNotes": [
+      "Israel is very casual: suits mostly for weddings of close family, lawyers, politicians; ties rare; tech offices allow jeans, tees, even shorts.",
+      "What is noticed is QUALITY of casual: fit, clean shoes, sunglasses; white sneakers are a near-universal smart-casual shoe.",
+      "Summer: linen shirts, light dresses, sandals everywhere; dark jeans + linen shirt for evenings.",
+      "Global trends land with a lag and in lighter fabrics; heavy AW pieces (shearling, maxi wool coats) are relevant only Dec-Feb and mostly Jerusalem/north."
+    ]
+  },
+  "engine": {
+    "pipeline": [
+      "1. Context: occasion, location (default Tel Aviv), date, hours out (slots), indoor/outdoor, activity.",
+      "2. Weather: per-slot feels-like, wind, precip prob, RH, UV. Choose primary slot (warmest of hours out; evening for evening occasions).",
+      "3. Hard filters: item available (not in laundry, not marked away), occasion formality range +/-0 for core items (allow shoes/outer +/-1), occasion category filters, weather 'avoid' lists that are marked hard (rain->no suede; scorching->no outerwear).",
+      "4. Generate candidates: templates [top+bottom+shoes], [dress+shoes], [jumpsuit+shoes], each optionally + midlayer + outer + accessory; enumerate with pruning (top-K per slot by unary score).",
+      "5. Score = wWeather*weatherFit + wOccasion*occasionFit + wColor*color + wPattern*pattern + wSil*silhouette + wTexture*texture + wFormality*formalitySpread + wShoes*shoe + wPref*likes + wRotation*rotation + wTrend*trend.",
+      "6. Diurnal layer: compute deficit vs coldest slot; attach best removable layer; add Hebrew notes.",
+      "7. Deterministic tie-break: hash(date, userId, occasion, shuffleCounter) -> stable pseudo-random jitter in [0, 0.5].",
+      "8. Return top 1 plus 2 alternates that differ in at least 2 core items."
+    ],
+    "weights": {
+      "weatherFit": 3.0,
+      "occasionFit": 2.5,
+      "color": 1.5,
+      "pattern": 1.0,
+      "silhouette": 0.8,
+      "texture": 0.4,
+      "formalitySpread": 1.5,
+      "shoes": 1.0,
+      "likes": 1.5,
+      "rotation": 1.5,
+      "trend": 0.3
+    },
+    "weatherFitFormula": "1 - min(1, |ensembleClo - clamp(ensembleClo, targetLo, targetHi)| / 0.3); hard reject if more than 0.45 outside range",
+    "rotation": {
+      "itemCooldownDays": {
+        "top": 6,
+        "dress": 10,
+        "bottom_jeans": 2,
+        "bottom_other": 4,
+        "outer": 0,
+        "shoes": 0,
+        "midlayer": 3,
+        "activewear": 1
+      },
+      "cooldownPenalty": "linear from -3 (worn yesterday) to 0 at cooldown end",
+      "exactOutfitRepeatDays": 30,
+      "exactOutfitPenalty": -5,
+      "neglectBonus": "+0.1 per day since last worn beyond 21 days, cap +2 (surfaces forgotten items)",
+      "sameOccasionAudience": "for recurring audiences (work), avoid the same top within 7 working days"
+    },
+    "feedback": {
+      "itemScore": "likes - dislikes, decayed by 0.97 per week; map to [-2, +2]",
+      "pairAffinity": "store counts for (itemA,itemB) pairs from liked/disliked outfits; score += 0.5*tanh(sum)",
+      "attributeLearning": "aggregate likes by (colorPair, patternPair, fitPair); after >=3 signals, override default rule score by +/-1",
+      "hardNo": "user 'never suggest together' -> hard filter; 'not for this weather' -> shift that item's warmth tag by 1",
+      "wornConfirm": "'I wore it' increments wear count and sets lastWorn; skipping does not count as dislike"
+    },
+    "features": [
+      "Build around this item: lock item, run same pipeline for remaining slots.",
+      "Laundry state: available | in_laundry | dirty_count (allow re-wear of outer/jeans N times before laundry).",
+      "Capsule mode: restrict to a user-picked subset (e.g. trip packing) and maximize number of valid distinct outfits.",
+      "Couple mode: when both partners go to the same occasion, require same formality band (+/-0.5) and color harmony between the two outfits; penalize identical colors (matching-twins) mildly.",
+      "Explainability: return the top 3 rule contributions as Hebrew reasons (e.g. 'גוון אחד בולט על בסיס ניטרלי', 'שכבה להורדה בצהריים')."
+    ]
+  }
+}

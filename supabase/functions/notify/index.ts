@@ -2,9 +2,14 @@
 // daily    - כל בוקר: שוברים שפגים (7 ימים / מחר / היום), טסט לרכב (30 / 7 / 1 ימים), מטלות להיום ולמחר
 // evening  - כל רבע שעה: תזכורת שקילה וסיכום יומן אוכל, כל מכשיר בשעה שבחר (prefs.weight_time / prefs.food_time)
 // shopping - כל כמה דקות: פריטים שנוספו לרשימה, רק לבן/בת הזוג השני/ה
+// outfit   - כל רבע שעה: "מה ללבוש היום" מהארון, למי שהפעיל (prefs.outfit) בשעה שבחר (prefs.outfit_time)
 // test     - מהאפליקציה: התראת בדיקה למכשירים של מי שלחץ
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
+// אותו מנוע תלבושות שרץ באפליקציה (JS טהור, משותף ל-Vite ול-Deno)
+import { generateOutfits, occasionForDay } from "../_shared/wardrobe/engine.js";
+import { fetchWeather, windowTemps } from "../_shared/wardrobe/weather.js";
+import { OCCASION_BY_ID, OCCASION_WINDOWS, itemLabel } from "../_shared/wardrobe/taxonomy.js";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -25,7 +30,7 @@ function israelDay(offset = 0) {
 
 // השעה בישראל כ-"HH:MM", ופילטר "הגיעה השעה שנבחרה" (>= כדי שטיק שפוספס עדיין ישלח; notify_log מונע כפילות)
 const israelTime = () => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
-const DEFAULT_TIMES = { weight_time: "08:00", food_time: "20:00" };
+const DEFAULT_TIMES = { weight_time: "08:00", food_time: "20:00", outfit_time: "07:30" };
 const due = (s: Sub, key: keyof typeof DEFAULT_TIMES, now: string) => String(s.prefs?.[key] ?? DEFAULT_TIMES[key]) <= now;
 
 const ils = new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", maximumFractionDigits: 0 });
@@ -221,6 +226,55 @@ async function shopping(subs: Sub[]) {
   return total;
 }
 
+// "מה ללבוש היום": רק למי שהפעיל (opt-in), פעם ביום, אם עוד לא נרשמה תלבושת להיום.
+// ההצעה נשמרת ב-outfits (status suggested, source push) וההתראה פותחת אותה ב-/fashion?outfit=<id>.
+async function outfit(subs: Sub[]) {
+  const today = israelDay(0);
+  const now = israelTime();
+  subs = subs.filter((s) => s.prefs?.outfit === true && due(s, "outfit_time", now));
+  const users = [...new Set(subs.map((s) => s.user_id))];
+  if (!users.length) return 0;
+  const keyOf = (u: string) => `outfit:${u}:${today}`;
+  const pending = new Set(await fresh(users.map(keyOf)));
+  const since = israelDay(-60);
+  let total = 0;
+  for (const u of users) {
+    if (!pending.has(keyOf(u))) continue;
+    try {
+      const { data: profile } = await db.from("fashion_profiles").select("*").eq("user_id", u).maybeSingle();
+      const occasion = occasionForDay(today, profile?.weekly ?? undefined);
+      // "none" = בלי התראה ביום הזה
+      if (!OCCASION_BY_ID[occasion]) continue;
+      const { data: items } = await db.from("wardrobe_items").select("*").eq("user_id", u).eq("status", "active");
+      if (!items || items.length < 3) continue;
+      const { data: history } = await db.from("outfits").select("item_ids,extra_item_id,status,for_date").eq("user_id", u).gte("for_date", since);
+      // כבר נבחרה / נלבשה תלבושת להיום - לא מציקים
+      if ((history ?? []).some((o) => o.for_date === today && o.status !== "rejected")) continue;
+      const weather = await fetchWeather({ lat: profile?.lat ?? undefined, lon: profile?.lon ?? undefined, timezone: profile?.timezone ?? "Asia/Jerusalem", date: today }).catch(() => null);
+      const res = generateOutfits(items, { occasion, weather, today, history: history ?? [], prefs: profile?.prefs ?? {}, seed: `${u}|push`, count: 1 });
+      const best = res.outfits[0];
+      if (!best) continue;
+      const { hours: _h, ...slim } = (weather ?? {}) as Record<string, unknown>;
+      const { data: row, error } = await db
+        .from("outfits")
+        .insert({ user_id: u, for_date: today, occasion, item_ids: best.items.map((i: { id: string }) => i.id), extra_item_id: best.extra?.item.id ?? null, status: "suggested", source: "push", reasons: best.reasons, weather: weather ? slim : null })
+        .select("id")
+        .single();
+      if (error) throw error;
+      const occ = OCCASION_BY_ID[occasion];
+      const t = weather ? Math.round(windowTemps(weather, (OCCASION_WINDOWS as Record<string, { window: number[] }>)[occasion]?.window).main) : null;
+      const title = `${occ.icon} מה ללבוש היום${t !== null && Number.isFinite(t) ? ` · ${t}°` : ""}`;
+      let body = best.items.map(itemLabel).join(" · ");
+      if (best.extra) body += `\nולקחת איתך: ${itemLabel(best.extra.item)}`;
+      total += await send(subs.filter((s) => s.user_id === u), { title, body, url: `/fashion?outfit=${row.id}`, tag: "outfit" });
+    } catch (e) {
+      console.error("outfit failed", u, (e as Error).message);
+    }
+  }
+  await mark([...pending]);
+  return total;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   try {
@@ -236,14 +290,14 @@ Deno.serve(async (req) => {
       const { data: who } = await db.auth.getUser(token);
       if (!who?.user) return json({ error: "unauthorized" }, 401);
       const { data: subs } = await db.from("push_subscriptions").select("*").eq("user_id", who.user.id);
-      const sent = await send((subs ?? []) as Sub[], { title: "ההתראות עובדות", body: "כאן יופיעו שוברים שפגים, טסט לרכב, מטלות, פריטים חדשים בקניות, תזכורת שקילה וסיכום יומן האוכל.", url: "/notifications", tag: "test" });
+      const sent = await send((subs ?? []) as Sub[], { title: "ההתראות עובדות", body: "כאן יופיעו שוברים שפגים, טסט לרכב, מטלות, פריטים חדשים בקניות, תזכורת שקילה, סיכום יומן האוכל ותלבושת לבוקר.", url: "/notifications", tag: "test" });
       return json({ sent });
     }
 
     if (!fromCron) return json({ error: "forbidden" }, 403);
     const { data: subs } = await db.from("push_subscriptions").select("*");
     if (!subs?.length) return json({ sent: 0, reason: "no subscriptions" });
-    const sent = body.kind === "shopping" ? await shopping(subs as Sub[]) : body.kind === "evening" ? await evening(subs as Sub[]) : await daily(subs as Sub[]);
+    const sent = body.kind === "shopping" ? await shopping(subs as Sub[]) : body.kind === "outfit" ? await outfit(subs as Sub[]) : body.kind === "evening" ? await evening(subs as Sub[]) : await daily(subs as Sub[]);
     return json({ kind: body.kind ?? "daily", sent });
   } catch (e) {
     console.error(e);

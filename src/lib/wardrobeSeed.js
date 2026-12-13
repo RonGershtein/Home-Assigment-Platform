@@ -1,0 +1,45 @@
+// ארון הדגמה (מצב הדגמה ובדיקות המנוע). בלי תמונות: האפליקציה מציירת אייקון בצבע הפריט.
+const I = (id, category, subcategory, color, extra = {}) => ({ id, user_id: "demo", category, subcategory, color, pattern: "solid", status: "active", tags: [], ...extra });
+
+export function wardrobeSeed() {
+  return [
+    I("w-t1", "top", "tshirt", "white"),
+    I("w-t2", "top", "tshirt", "white", { name: "טי-שירט לבן (השני)" }),
+    I("w-t3", "top", "tshirt", "navy"),
+    I("w-t4", "top", "tshirt", "black", { pattern: "graphic" }),
+    I("w-t5", "top", "polo", "sage"),
+    I("w-t6", "top", "shirt", "light_blue", { material: "cotton" }),
+    I("w-t7", "top", "casual_shirt", "cream", { material: "linen" }),
+    I("w-t8", "top", "longsleeve", "grey"),
+    I("w-t9", "top", "casual_shirt", "navy", { pattern: "stripes" }),
+    I("w-t10", "top", "sport_top", "black"),
+    I("w-l1", "layer", "sweater", "burgundy", { material: "wool" }),
+    I("w-l2", "layer", "cardigan", "camel", { material: "knit" }),
+    I("w-l3", "layer", "hoodie", "grey"),
+    I("w-l4", "layer", "blazer", "navy", { material: "wool" }),
+    I("w-l5", "layer", "overshirt", "olive"),
+    I("w-o1", "outer", "light_jacket", "khaki"),
+    I("w-o2", "outer", "coat", "camel", { material: "wool" }),
+    I("w-o3", "outer", "leather_jacket", "black", { material: "leather" }),
+    I("w-o4", "outer", "puffer", "black"),
+    I("w-b1", "bottom", "jeans", "denim_dark", { fit: "straight", material: "denim" }),
+    I("w-b2", "bottom", "jeans", "denim_light", { fit: "skinny", material: "denim", tags: ["distressed"] }),
+    I("w-b3", "bottom", "chinos", "beige", { fit: "regular" }),
+    I("w-b4", "bottom", "trousers", "charcoal", { fit: "wide" }),
+    I("w-b5", "bottom", "shorts", "navy"),
+    I("w-b6", "bottom", "tailored_shorts", "khaki"),
+    I("w-b7", "bottom", "sport_shorts", "black"),
+    I("w-b8", "bottom", "leggings", "black"),
+    I("w-s1", "shoes", "sneakers", "white"),
+    I("w-s2", "shoes", "loafers", "brown", { material: "suede" }),
+    I("w-s3", "shoes", "chelsea", "black", { material: "leather" }),
+    I("w-s4", "shoes", "sport_shoes", "grey"),
+    I("w-s5", "shoes", "sandals", "brown"),
+    // בן/בת הזוג (לצפייה בלבד)
+    I("p-1", "onepiece", "dress_casual", "butter", { user_id: "demo-partner" }),
+    I("p-2", "top", "blouse", "cream", { user_id: "demo-partner" }),
+    I("p-3", "bottom", "midi_skirt", "brown", { user_id: "demo-partner", pattern: "checks" }),
+    I("p-4", "shoes", "flats", "black", { user_id: "demo-partner" }),
+    I("p-5", "outer", "trench", "beige", { user_id: "demo-partner" }),
+  ];
+}

@@ -60,20 +60,27 @@ async function load() {
 
 export const warmVision = () => load().catch(() => {});
 
-/** מחזיר [{ key, score }] ממוין - top-k מאכלים מהמאגר שהכי מתאימים לתמונה (score = הסתברות 0..1) */
-export async function recognizeFood(fileOrBlob, k = 5) {
+/** וקטור מנורמל לתמונה (MobileCLIP). משמש גם לזיהוי בגדים (src/lib/clothesVision.js) */
+export async function imageEmbedding(fileOrBlob) {
   const { tf, processor, model } = await load();
   const image = await tf.RawImage.fromBlob(fileOrBlob);
   const inputs = await processor(image);
   const { image_embeds } = await model(inputs);
-  const v = image_embeds.data;
+  const v = Float32Array.from(image_embeds.data);
   let n = 0;
   for (let j = 0; j < v.length; j++) n += v[j] * v[j];
   n = Math.sqrt(n) || 1;
+  for (let j = 0; j < v.length; j++) v[j] /= n;
+  return v;
+}
+
+/** מחזיר [{ key, score }] ממוין - top-k מאכלים מהמאגר שהכי מתאימים לתמונה (score = הסתברות 0..1) */
+export async function recognizeFood(fileOrBlob, k = 5) {
+  const v = await imageEmbedding(fileOrBlob);
   const scored = labels().map(({ key, v: l }) => {
     let s = 0;
     for (let j = 0; j < l.length; j++) s += l[j] * v[j];
-    return { key, sim: s / n };
+    return { key, sim: s };
   });
   // softmax בטמפרטורה 100 (כמו CLIP) - נותן הסתברויות שאפשר להציג
   const max = Math.max(...scored.map((x) => x.sim));

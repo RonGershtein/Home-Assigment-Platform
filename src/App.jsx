@@ -19,6 +19,7 @@ const More = lazy(() => import("./pages/More"));
 const Nutrition = lazy(() => import("./pages/Nutrition"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const Cars = lazy(() => import("./pages/Cars"));
+const Fashion = lazy(() => import("./pages/Fashion"));
 
 function ScrollTop() {
   const { pathname } = useLocation();
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="/nutrition" element={<Nutrition user={session.user} />} />
           <Route path="/cars" element={<Cars />} />
           <Route path="/cars/:id" element={<Cars />} />
+          <Route path="/fashion" element={<Fashion user={session.user} />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/more" element={<More user={session.user} />} />
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -2,20 +2,19 @@ import { Link } from "react-router-dom";
 import { ChevronLeft, LogOut, RotateCcw } from "lucide-react";
 import { Page } from "../components/Shell";
 import ThemeToggle from "../components/ThemeToggle";
-import { NutritionVisibility, ProfileName, TabBarSettings } from "../components/Settings";
+import { FashionVisibility, NutritionVisibility, ProfileName, TabBarSettings } from "../components/Settings";
 import { SectionTitle } from "../components/ui";
 import { signOut } from "../lib/auth";
 import { resetDemo } from "../lib/localBackend";
-import { useNutritionHidden } from "../lib/nutritionVisibility";
-import { SECTIONS, SECTION_ORDER, effectiveTabs, useTabs } from "../lib/sections";
+import { SECTIONS, SECTION_ORDER, effectiveTabs, useHiddenSections, useTabs } from "../lib/sections";
 import { isDemoMode } from "../lib/supabase";
 
 export default function More({ user }) {
   const [tabs] = useTabs();
-  const [hidden] = useNutritionHidden();
+  const hidden = useHiddenSections();
   const inBar = new Set(effectiveTabs(tabs, hidden));
-  // כאן מופיע כל מה שלא בסרגל התחתון (ותזונה רק אם לא הוסתרה)
-  const links = SECTION_ORDER.filter((k) => !inBar.has(k) && !(k === "nutrition" && hidden)).map((k) => ({ key: k, ...SECTIONS[k] }));
+  // כאן מופיע כל מה שלא בסרגל התחתון (בלי מדורים שהוסתרו)
+  const links = SECTION_ORDER.filter((k) => !inBar.has(k) && !hidden.includes(k)).map((k) => ({ key: k, ...SECTIONS[k] }));
   return (
     <Page title="עוד" action={<ThemeToggle />}>
       <ul className="card divide-y overflow-hidden">
@@ -39,6 +38,7 @@ export default function More({ user }) {
       <div className="card divide-y overflow-hidden">
         <TabBarSettings />
         <NutritionVisibility user={user} />
+        <FashionVisibility />
       </div>
 
       <SectionTitle>חשבון</SectionTitle>

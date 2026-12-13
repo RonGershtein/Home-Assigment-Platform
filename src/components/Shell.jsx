@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, House, LayoutGrid } from "lucide-react";
-import { SECTIONS, effectiveTabs, useTabs } from "../lib/sections";
-import { useNutritionHidden } from "../lib/nutritionVisibility";
+import { SECTIONS, effectiveTabs, useHiddenSections, useTabs } from "../lib/sections";
 
 const HOME = { to: "/", label: "בית", icon: House, end: true };
 const MORE = { to: "/more", label: "עוד", icon: LayoutGrid };
@@ -11,7 +10,7 @@ const MORE = { to: "/more", label: "עוד", icon: LayoutGrid };
 export function TabBar() {
   const { pathname } = useLocation();
   const [chosen] = useTabs();
-  const [hidden] = useNutritionHidden();
+  const hidden = useHiddenSections();
   const middle = effectiveTabs(chosen, hidden).map((k) => ({ key: k, ...SECTIONS[k] }));
   // הטאב הפעיל: ההתאמה הארוכה ביותר; מה שלא שייך לאף טאב - "עוד"
   const activeTo = (() => {

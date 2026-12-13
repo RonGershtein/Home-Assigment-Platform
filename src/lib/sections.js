@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Bell, Car, ChefHat, Gift, Landmark, ListChecks, Receipt, Scale, ShoppingCart, Ticket } from "lucide-react";
+import { Bell, Car, ChefHat, Gift, Landmark, ListChecks, Receipt, Scale, Shirt, ShoppingCart, Ticket } from "lucide-react";
+import { useNutritionHidden } from "./nutritionVisibility";
+import { useFashionHidden } from "./fashionVisibility";
 
 // כל המדורים שאפשר לשים בסרגל התחתון (בית ו"עוד" קבועים). הבחירה נשמרת במכשיר.
 export const SECTIONS = {
@@ -12,9 +14,10 @@ export const SECTIONS = {
   gifts: { to: "/gifts", label: "מתנות", icon: Gift, hint: "מה קיבלנו בחתונה ומה נתנו באירועים" },
   recipes: { to: "/recipes", label: "מתכונים", icon: ChefHat, hint: "לינקים ומה אהבנו" },
   cars: { to: "/cars", label: "רכבים", icon: Car, hint: "טסט, טיפולים ותמונות לכל רכב" },
+  fashion: { to: "/fashion", label: "אופנה", icon: Shirt, hint: "תלבושת להיום מתוך הארון שלך" },
   notifications: { to: "/notifications", label: "התראות", icon: Bell, hint: "מה נשלח, מתי, ומה כבוי" },
 };
-export const SECTION_ORDER = ["shopping", "tasks", "money", "budget", "nutrition", "vouchers", "gifts", "recipes", "cars", "notifications"];
+export const SECTION_ORDER = ["shopping", "tasks", "money", "budget", "nutrition", "vouchers", "gifts", "recipes", "cars", "fashion", "notifications"];
 export const DEFAULT_TABS = ["shopping", "tasks", "money"];
 
 const KEY = "homesync:tabs";
@@ -50,9 +53,22 @@ export function useTabs() {
   return [tabs, saveTabs];
 }
 
-// הסרגל בפועל: אם "תזונה" מוסתרת, במקומה נכנס המדור הראשון מברירת המחדל שעוד לא בסרגל
-export function effectiveTabs(tabs, nutritionHidden) {
-  if (!nutritionHidden || !tabs.includes("nutrition")) return tabs;
-  const fill = DEFAULT_TABS.find((k) => !tabs.includes(k)) ?? "money";
-  return tabs.map((k) => (k === "nutrition" ? fill : k));
+// מדורים שהמשתמש הסתיר במכשיר הזה (תזונה, אופנה)
+export function useHiddenSections() {
+  const [nutrition] = useNutritionHidden();
+  const [fashion] = useFashionHidden();
+  return [nutrition && "nutrition", fashion && "fashion"].filter(Boolean);
+}
+
+// הסרגל בפועל: מדור מוסתר מוחלף במדור הראשון מברירת המחדל שעוד לא בסרגל.
+// hidden: מערך מפתחות (או true = תזונה, לתאימות לאחור)
+export function effectiveTabs(tabs, hidden) {
+  const set = new Set(hidden === true ? ["nutrition"] : Array.isArray(hidden) ? hidden : []);
+  if (!tabs.some((k) => set.has(k))) return tabs;
+  const out = [];
+  for (const k of tabs) {
+    if (!set.has(k)) out.push(k);
+    else out.push(DEFAULT_TABS.find((d) => !tabs.includes(d) && !out.includes(d) && !set.has(d)) ?? SECTION_ORDER.find((d) => !tabs.includes(d) && !out.includes(d) && !set.has(d)));
+  }
+  return out;
 }

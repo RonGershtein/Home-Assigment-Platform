@@ -1,7 +1,7 @@
 // backend מקומי למצב הדגמה: אותו API כמו db.js, נשמר ב-localStorage
 import { demoSeed } from "./demoSeed";
 
-const DB_KEY = "homesync-demo-db:v1";
+const DB_KEY = "homesync-demo-db:v2"; // v2: אופנה (wardrobe_items, outfits)
 const listeners = new Set();
 
 function load() {
