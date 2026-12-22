@@ -2,7 +2,7 @@
 
 הסדר חשוב: קודם בסיס הנתונים, אחר כך הפונקציה, ורק בסוף האתר (אחרת הטאב ייפתח בלי טבלאות).
 
-## 1. בסיס הנתונים (דקה)
+## 1. בסיס הנתונים - בוצע ב-22/12/2026 (schema-7 ו-schema-8 רצו על ה-DB האמיתי)
 Supabase ← SQL Editor ← New query ← להדביק את כל `supabase/schema-7-fashion.sql` ← Run.
 בטוח להריץ שוב. נבדק מקומית: רץ פעמיים בלי שגיאות, וה-RLS נאכף (כל אחד כותב רק לארון שלו, קורא את שניהם).
 
@@ -34,6 +34,7 @@ delete from public.household_members where user_id = (select id from auth.users 
 git fetch origin claude/wardrobe && git checkout claude/wardrobe
 npx supabase functions deploy notify --project-ref nzxtivlplxqudctmnufi
 ```
+אחרי הפריסה (ולא לפניה): להריץ ב-SQL Editor את `supabase/schema-9-outfit-cron.sql`, שמפעיל את התזמון.
 (התראת הבוקר כבויה לכולם עד שמפעילים אותה בהעדפות, כך שהפריסה לא משנה כלום לאף אחד.)
 
 ## 3. האתר

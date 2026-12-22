@@ -124,13 +124,7 @@ create policy wardrobe_update on storage.objects for update to authenticated
 create policy wardrobe_delete on storage.objects for delete to authenticated
   using (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
--- התראת "מה ללבוש היום": כל רבע שעה, כל מכשיר בשעה שבחר (prefs.outfit_time). notify_log מונע כפילויות
-do $$
-begin
-  if not exists (select 1 from cron.job where jobname = 'notify-outfit') then
-    perform cron.schedule('notify-outfit', '*/15 * * * *', $c$select public.call_notify('outfit')$c$);
-  end if;
-end $$;
+-- התזמון של התראת "מה ללבוש היום" נמצא ב-schema-9-outfit-cron.sql: מפעילים אותו רק אחרי פריסת notify
 
 -- not valid: נאכף על כל כתיבה חדשה, אבל שורה ישנה חריגה לא מכשילה הרצה חוזרת של הקובץ
 -- הקשחה (סקירת אבטחה): נתיב תמונה רק בתיקייה של הבעלים בבאקט, וגבולות גודל לשדות חופשיים
