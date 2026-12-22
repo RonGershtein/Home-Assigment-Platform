@@ -317,7 +317,7 @@ Deno.serve(async (req) => {
     return json({ kind: body.kind ?? "daily", sent });
   } catch (e) {
     console.error(e);
-    return json({ error: (e as Error).message }, 500);
+    return json({ error: "internal error" }, 500); // הפרטים רק בלוג של הפונקציה
   }
 });
 

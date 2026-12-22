@@ -6,8 +6,19 @@
 Supabase ← SQL Editor ← New query ← להדביק את כל `supabase/schema-7-fashion.sql` ← Run.
 בטוח להריץ שוב. נבדק מקומית: רץ פעמיים בלי שגיאות, וה-RLS נאכף (כל אחד כותב רק לארון שלו, קורא את שניהם).
 
-**לבדוק פעם אחת:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי**.
-כל משתמש מחובר רואה את תמונות הארון של הבית (כמו שאר האפליקציה), אז אסור שזר יוכל להירשם.
+**חברי הבית:** רק מי שברשימת `household_members` רואה בגדים, תמונות, מיקום והיסטוריה. בהרצה הראשונה
+כל המשתמשים שכבר קיימים ב-Supabase נכנסים אליה אוטומטית; אחר כך אף אחד לא נכנס לבד. מיד אחרי ההרצה:
+```sql
+select u.email from public.household_members m join auth.users u on u.id = m.user_id;
+```
+צריכים להופיע בדיוק שניכם. אם טל חסרה (למשל עוד אין לה משתמש), אחרי שיש לה משתמש:
+```sql
+insert into public.household_members (user_id) select id from auth.users where email = '<המייל של טל>';
+```
+ואם מופיע מישהו שלא אמור: `delete from public.household_members where user_id = (select id from auth.users where email = '<מייל>');`
+
+**עדיין כדאי:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי**. האופנה מוגנת גם בלי זה,
+אבל שאר הטבלאות של האפליקציה (מטלות, קניות, שוברים...) עדיין פתוחות לכל משתמש מחובר.
 
 ## 2. פונקציית ההתראות (2 דקות, במחשב)
 ```bash

@@ -58,6 +58,33 @@ create table if not exists public.fashion_profiles (
   updated_at timestamptz not null default now()
 );
 
+-- חברי הבית: רק מי שברשימה רואה בגדים, תמונות, מיקום והיסטוריה (גם אם ההרשמה ב-Supabase תיפתח בטעות).
+-- אין מדיניות כתיבה מהאפליקציה: מוסיפים / מסירים רק מ-SQL Editor:
+--   insert into public.household_members (user_id) select id from auth.users where email = '<email>';
+--   delete from public.household_members where user_id = (select id from auth.users where email = '<email>');
+create table if not exists public.household_members (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  added_at timestamptz not null default now()
+);
+alter table public.household_members enable row level security;
+drop policy if exists members_read on public.household_members;
+create policy members_read on public.household_members for select to authenticated using (user_id = (select auth.uid()));
+
+-- בהרצה הראשונה (הרשימה ריקה) כל המשתמשים הקיימים נכנסים: זה הבית כשההרשמה סגורה. אחר כך רק ידנית
+do $$
+begin
+  if not exists (select 1 from public.household_members) then
+    insert into public.household_members (user_id) select id from auth.users on conflict do nothing;
+  end if;
+end $$;
+
+create or replace function public.is_household() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.household_members where user_id = (select auth.uid()));
+$$;
+revoke all on function public.is_household() from public, anon;
+grant execute on function public.is_household() to authenticated;
+
 do $$
 declare t text;
 begin
@@ -69,10 +96,10 @@ begin
     execute format('drop policy if exists own_write on public.%I', t);
     execute format('drop policy if exists own_update on public.%I', t);
     execute format('drop policy if exists own_delete on public.%I', t);
-    execute format('create policy household_read on public.%I for select to authenticated using (true)', t);
-    execute format('create policy own_write on public.%I for insert to authenticated with check (user_id = (select auth.uid()))', t);
-    execute format('create policy own_update on public.%I for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()))', t);
-    execute format('create policy own_delete on public.%I for delete to authenticated using (user_id = (select auth.uid()))', t);
+    execute format('create policy household_read on public.%I for select to authenticated using (public.is_household())', t);
+    execute format('create policy own_write on public.%I for insert to authenticated with check (user_id = (select auth.uid()) and public.is_household())', t);
+    execute format('create policy own_update on public.%I for update to authenticated using (user_id = (select auth.uid()) and public.is_household()) with check (user_id = (select auth.uid()))', t);
+    execute format('create policy own_delete on public.%I for delete to authenticated using (user_id = (select auth.uid()) and public.is_household())', t);
     begin
       execute format('alter publication supabase_realtime add table public.%I', t);
     exception when duplicate_object then null;
@@ -80,7 +107,7 @@ begin
   end loop;
 end $$;
 
--- תמונות הבגדים: באקט פרטי, תיקייה לכל משתמש (<user_id>/<file>.jpg). קריאה לבית, כתיבה רק לתיקייה שלי
+-- תמונות הבגדים: באקט פרטי, תיקייה לכל משתמש (<user_id>/<file>.jpg). קריאה לחברי הבית, כתיבה רק לתיקייה שלי
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('wardrobe', 'wardrobe', false, 10485760, array['image/jpeg', 'image/png', 'image/webp'])
 on conflict (id) do nothing;
@@ -89,9 +116,9 @@ drop policy if exists wardrobe_read on storage.objects;
 drop policy if exists wardrobe_insert on storage.objects;
 drop policy if exists wardrobe_update on storage.objects;
 drop policy if exists wardrobe_delete on storage.objects;
-create policy wardrobe_read on storage.objects for select to authenticated using (bucket_id = 'wardrobe');
+create policy wardrobe_read on storage.objects for select to authenticated using (bucket_id = 'wardrobe' and public.is_household());
 create policy wardrobe_insert on storage.objects for insert to authenticated
-  with check (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = (select auth.uid())::text);
+  with check (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = (select auth.uid())::text and public.is_household());
 create policy wardrobe_update on storage.objects for update to authenticated
   using (bucket_id = 'wardrobe' and (storage.foldername(name))[1] = (select auth.uid())::text);
 create policy wardrobe_delete on storage.objects for delete to authenticated
@@ -119,3 +146,23 @@ alter table public.outfits drop constraint if exists outfits_source_check;
 alter table public.outfits add constraint outfits_source_check check (source in ('app', 'push', 'plan'));
 alter table public.outfits drop constraint if exists outfits_sizes_check;
 alter table public.outfits add constraint outfits_sizes_check check (cardinality(item_ids) <= 12) not valid;
+
+-- תלבושת מורכבת רק מפריטים של אותו משתמש (סקירת אבטחה L4). נבדק רק כשהפריטים משתנים,
+-- כדי שעדכון סטטוס של תלבושת ישנה עם פריט שנמחק מהארון לא ייכשל
+create or replace function public.outfit_items_owned() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'UPDATE' and new.item_ids is not distinct from old.item_ids and new.extra_item_id is not distinct from old.extra_item_id then
+    return new;
+  end if;
+  if exists (
+    select 1 from unnest(coalesce(new.item_ids, '{}') || case when new.extra_item_id is null then '{}'::uuid[] else array[new.extra_item_id] end) as x(id)
+    where not exists (select 1 from public.wardrobe_items w where w.id = x.id and w.user_id = new.user_id)
+  ) then
+    raise exception 'outfit items must belong to the outfit owner' using errcode = '42501';
+  end if;
+  return new;
+end $$;
+drop trigger if exists outfit_items_owned on public.outfits;
+create trigger outfit_items_owned before insert or update on public.outfits
+  for each row execute function public.outfit_items_owned();
