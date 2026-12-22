@@ -24,12 +24,14 @@ delete from public.household_members where user_id = (select id from auth.users 
 ### 1ב. אותה הגנה על כל האפליקציה
 רק אחרי שהרשימה נכונה (מי שלא בה לא יראה כלום באפליקציה): להדביק את כל `supabase/schema-8-household.sql` ← Run.
 מגביל לחברי הבית גם מטלות, קניות, חשבונות, שוברים, רכבים, תזונה, התראות ותמונות. הקובץ נעצר בלי לשנות כלום אם הרשימה ריקה.
-בסוף מוצגות הטבלאות שלא מכוסות: צפוי לראות רק `household_members` ו-`notify_log`.
+בסוף מוצגות הטבלאות שלא מכוסות: צפוי לראות רק `household_members`, `notify_log` וטבלאות אפליקציית התינוק (`baby_*`).
 אחר כך לפתוח את האפליקציה בשני הטלפונים ולוודא שהכל מופיע.
 
 **עדיין כדאי:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי** (שכבה נוספת).
 
-## 2. פונקציית ההתראות (2 דקות, במחשב)
+## 2. פונקציית ההתראות - בוצע ב-22/12/2026 (כולל schema-9, התזמון)
+מה שפרוס הוא קובץ של שורה אחת שמייבא את `notify/index.ts` מ-GitHub, נעול ל-commit 6064373.
+לכן שינוי בקוד הפונקציה דורש פריסה מחדש; הפקודה כאן פורסת את הקבצים עצמם.
 ```bash
 git fetch origin claude/wardrobe && git checkout claude/wardrobe
 npx supabase functions deploy notify --project-ref nzxtivlplxqudctmnufi
@@ -37,7 +39,7 @@ npx supabase functions deploy notify --project-ref nzxtivlplxqudctmnufi
 אחרי הפריסה (ולא לפניה): להריץ ב-SQL Editor את `supabase/schema-9-outfit-cron.sql`, שמפעיל את התזמון.
 (התראת הבוקר כבויה לכולם עד שמפעילים אותה בהעדפות, כך שהפריסה לא משנה כלום לאף אחד.)
 
-## 3. האתר
+## 3. האתר - בוצע ב-22/12/2026
 למזג את `claude/wardrobe` ל-`main` (או לכתוב ל-Claude "תמזג"). Vercel מפרסם לבד.
 
 ## 4. באפליקציה (כל אחד בטלפון שלו)
