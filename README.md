@@ -11,7 +11,8 @@ npm run dev
 ```
 
 ## חיבור ל-Supabase
-1. יוצרים פרויקט ב-supabase.com ומריצים את `supabase/schema.sql` ב-SQL Editor.
+1. יוצרים פרויקט ב-supabase.com ומריצים את `supabase/schema.sql` ב-SQL Editor. אחריו את שאר קובצי `supabase/schema-*.sql` לפי הסדר.
+   הגישה לכל הנתונים היא רק למי שב-`household_members` (`schema-7` יוצר את הרשימה, `schema-8` מחיל אותה על כל הטבלאות והתמונות). משתמש חדש מוסיפים לרשימה ב-SQL Editor.
 2. Authentication → Users → יוצרים משתמש לכל אחד מבני הבית (ומכבים הרשמה ציבורית: Authentication → Sign In / Providers → Allow new users to sign up).
 3. ממלאים ב-`.env` את `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` ו-`SUPABASE_SERVICE_ROLE_KEY`.
 4. העברת הנתונים מ-Base44: `npm run import:base44 -- --dry` לבדיקה, ואז `npm run import:base44`.

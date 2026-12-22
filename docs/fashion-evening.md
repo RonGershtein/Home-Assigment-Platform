@@ -15,10 +15,19 @@ select u.email from public.household_members m join auth.users u on u.id = m.use
 ```sql
 insert into public.household_members (user_id) select id from auth.users where email = '<המייל של טל>';
 ```
-ואם מופיע מישהו שלא אמור: `delete from public.household_members where user_id = (select id from auth.users where email = '<מייל>');`
+ואם מופיע מישהו שלא אמור להיות שם:
+```sql
+delete from public.push_subscriptions where user_id = (select id from auth.users where email = '<מייל>');
+delete from public.household_members where user_id = (select id from auth.users where email = '<מייל>');
+```
 
-**עדיין כדאי:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי**. האופנה מוגנת גם בלי זה,
-אבל שאר הטבלאות של האפליקציה (מטלות, קניות, שוברים...) עדיין פתוחות לכל משתמש מחובר.
+### 1ב. אותה הגנה על כל האפליקציה
+רק אחרי שהרשימה נכונה (מי שלא בה לא יראה כלום באפליקציה): להדביק את כל `supabase/schema-8-household.sql` ← Run.
+מגביל לחברי הבית גם מטלות, קניות, חשבונות, שוברים, רכבים, תזונה, התראות ותמונות. הקובץ נעצר בלי לשנות כלום אם הרשימה ריקה.
+בסוף מוצגות הטבלאות שלא מכוסות: צפוי לראות רק `household_members` ו-`notify_log`.
+אחר כך לפתוח את האפליקציה בשני הטלפונים ולוודא שהכל מופיע.
+
+**עדיין כדאי:** Authentication ← Sign In / Providers ← "Allow new users to sign up" **כבוי** (שכבה נוספת).
 
 ## 2. פונקציית ההתראות (2 דקות, במחשב)
 ```bash
