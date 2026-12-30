@@ -13,7 +13,7 @@ export const SECTIONS = {
   vouchers: { to: "/vouchers", label: "שוברים", icon: Ticket, hint: "לפי תוקף, קודים ואתרים" },
   gifts: { to: "/gifts", label: "מתנות", icon: Gift, hint: "מה קיבלנו בחתונה ומה נתנו באירועים" },
   recipes: { to: "/recipes", label: "מתכונים", icon: ChefHat, hint: "לינקים ומה אהבנו" },
-  cars: { to: "/cars", label: "רכבים", icon: Car, hint: "טסט, טיפולים ותמונות לכל רכב" },
+  cars: { to: "/cars", label: "רכבים", icon: Car, hint: "טסט, ביטוח, טיפולים ותמונות לכל רכב" },
   fashion: { to: "/fashion", label: "אופנה", icon: Shirt, hint: "תלבושת להיום מתוך הארון שלך" },
   notifications: { to: "/notifications", label: "התראות", icon: Bell, hint: "מה נשלח, מתי, ומה כבוי" },
 };

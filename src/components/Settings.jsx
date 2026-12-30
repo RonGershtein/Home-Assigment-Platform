@@ -14,7 +14,7 @@ const DEFAULT_TIMES = { weight_time: "08:00", food_time: "20:00", outfit_time: "
 
 const KINDS = [
   { key: "vouchers", label: "שוברים שפגים", hint: "בבוקר: שבוע לפני, יום לפני וביום עצמו", icon: Ticket },
-  { key: "cars", label: "טסט לרכב", hint: "בבוקר: חודש לפני, שבוע לפני ויום לפני", icon: Car },
+  { key: "cars", label: "טסט וביטוח לרכב", hint: "בבוקר: חודש לפני, שבוע לפני ויום לפני", icon: Car },
   { key: "tasks", label: "מטלות", hint: "בבוקר: ביום היעד וביום שלפניו", icon: ListChecks },
   { key: "shopping", label: "קניות", hint: "כשמישהו אחר מוסיף פריטים לרשימה", icon: ShoppingCart },
   { key: "weight", label: "שקילה יומית", hint: "אם עוד לא נרשם משקל להיום", time: "weight_time", icon: Scale },

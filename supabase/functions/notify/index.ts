@@ -1,5 +1,5 @@
 // שליחת התראות push לאייפון (Web Push).
-// daily    - כל בוקר: שוברים שפגים (7 ימים / מחר / היום), טסט לרכב (30 / 7 / 1 ימים), מטלות להיום ולמחר
+// daily    - כל בוקר: שוברים שפגים (7 ימים / מחר / היום), טסט ותשלום ביטוח לרכב (30 / 7 / 1 ימים), מטלות להיום ולמחר
 // evening  - כל רבע שעה: תזכורת שקילה וסיכום יומן אוכל, כל מכשיר בשעה שבחר (prefs.weight_time / prefs.food_time)
 // shopping - כל כמה דקות: פריטים שנוספו לרשימה, רק לבן/בת הזוג השני/ה
 // outfit   - כל רבע שעה: "מה ללבוש היום" מהארון, למי שהפעיל (prefs.outfit) בשעה שבחר (prefs.outfit_time)
@@ -99,6 +99,23 @@ async function daily(subs: Sub[]) {
     const body = cDue.map((c) => `${name(c)} - הטסט פג ${when(carOffsets[c.test_until])} (${c.test_until.split("-").reverse().join("/")})`).join("\n");
     total += await send(subs.filter((s) => s.prefs?.cars !== false), { title: cDue.length === 1 ? `טסט לרכב ${when(carOffsets[cDue[0].test_until])} 🚗` : `${cDue.length} רכבים צריכים טסט`, body, url: "/cars", tag: "cars" });
     await mark(cDue.map(cKey));
+  }
+
+  // תשלום ביטוח לרכב: באותם מועדים ובאותה העדפה כמו הטסט. tag נפרד כדי שלא יחליף את התראת הטסט
+  const { data: insured, error: insError } = await db.from("cars").select("id,plate,nickname,make,model,insurance_company,insurance_due").in("insurance_due", Object.keys(carOffsets));
+  if (insError) console.error("insurance query failed", insError.message);
+  const iKey = (c: { id: string; insurance_due: string }) => `carins:${c.id}:${c.insurance_due}:${carOffsets[c.insurance_due]}`;
+  const iNew = new Set(await fresh((insured ?? []).map(iKey)));
+  const iDue = (insured ?? []).filter((c) => iNew.has(iKey(c)));
+  if (iDue.length) {
+    const when = (d: number) => (d === 1 ? "מחר" : d === 7 ? "בעוד שבוע" : "בעוד חודש");
+    const name = (c: (typeof iDue)[number]) => c.nickname || [c.make, c.model].filter(Boolean).join(" ") || c.plate;
+    const body = iDue
+      .map((c) => `${name(c)} - תשלום ביטוח${c.insurance_company ? ` (${c.insurance_company})` : ""} ${when(carOffsets[c.insurance_due])}, ${c.insurance_due.split("-").reverse().join("/")}`)
+      .join("\n");
+    const title = iDue.length === 1 ? `תשלום ביטוח לרכב ${when(carOffsets[iDue[0].insurance_due])} 🚗` : `תשלום ביטוח ל-${iDue.length} רכבים`;
+    total += await send(subs.filter((s) => s.prefs?.cars !== false), { title, body, url: "/cars", tag: "cars-insurance" });
+    await mark(iDue.map(iKey));
   }
 
   const { data: tasks } = await db.from("tasks").select("id,title,due_date").eq("is_done", false).in("due_date", [today, israelDay(1)]);
@@ -306,7 +323,7 @@ Deno.serve(async (req) => {
       const { data: who } = await db.auth.getUser(token);
       if (!who?.user) return json({ error: "unauthorized" }, 401);
       const { data: subs } = await db.from("push_subscriptions").select("*").eq("user_id", who.user.id);
-      const sent = await send((subs ?? []) as Sub[], { title: "ההתראות עובדות", body: "כאן יופיעו שוברים שפגים, טסט לרכב, מטלות, פריטים חדשים בקניות, תזכורת שקילה, סיכום יומן האוכל ותלבושת לבוקר.", url: "/notifications", tag: "test" });
+      const sent = await send((subs ?? []) as Sub[], { title: "ההתראות עובדות", body: "כאן יופיעו שוברים שפגים, טסט וביטוח לרכב, מטלות, פריטים חדשים בקניות, תזכורת שקילה, סיכום יומן האוכל ותלבושת לבוקר.", url: "/notifications", tag: "test" });
       return json({ sent });
     }
 

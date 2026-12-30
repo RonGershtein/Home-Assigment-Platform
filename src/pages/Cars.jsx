@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { CalendarPlus, Camera, Car, Loader2, Plus, RefreshCw, Search, Wrench, X } from "lucide-react";
+import { CalendarPlus, Camera, Car, Loader2, Plus, RefreshCw, Search, ShieldCheck, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { BackButton, Page } from "../components/Shell";
 import Sheet from "../components/Sheet";
@@ -79,6 +79,17 @@ function TestLine({ car, className = "" }) {
   return (
     <p className={`text-[13px] font-medium ${TONE[s]} ${className}`}>
       {car.test_until ? `טסט ${s === "expired" ? "פג" : "בתוקף עד"} ${fmtDate(car.test_until)} · ${relDays(d)}` : "תאריך טסט לא ידוע"}
+    </p>
+  );
+}
+
+const hasInsurance = (c) => !!(c.insurance_company || c.insurance_due || c.insurance_comprehensive != null || c.insurance_mandatory != null);
+
+function InsuranceLine({ car, className = "" }) {
+  const d = daysUntil(car.insurance_due);
+  return (
+    <p className={`text-[13px] font-medium ${TONE[testState(d)]} ${className}`}>
+      {d < 0 ? "מועד תשלום הביטוח עבר" : "תשלום ביטוח"} {fmtDate(car.insurance_due)} · {relDays(d)}
     </p>
   );
 }
@@ -166,6 +177,7 @@ function CarCard({ car, last }) {
             <Plate plate={car.plate} className="shrink-0" />
           </div>
           <TestLine car={car} className="mt-2" />
+          {car.insurance_due && <InsuranceLine car={car} className="mt-1" />}
           <p className="text-[13px] text-muted mt-1 truncate">
             {last ? `${SERVICE_KINDS[last.kind]?.emoji ?? "📝"} אחרון: ${SERVICE_KINDS[last.kind]?.label ?? "טיפול"} · ${fmtDate(last.done_on)}${last.km ? ` · ${last.km.toLocaleString("he-IL")} ק״מ` : ""}` : "עוד לא נרשמו טיפולים"}
           </p>
@@ -179,6 +191,7 @@ function CarDetail({ car, cars, services, onEdit }) {
   const img = useImage(car.photo_path, car.photo_url);
   const [editing, setEditing] = useState(null);
   const [viewing, setViewing] = useState(null);
+  const [insuring, setInsuring] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const history = useMemo(() => services.rows.filter((s) => s.car_id === car.id).sort(byDateDesc), [services.rows, car.id]);
   const lastService = history.find((s) => s.kind === "service");
@@ -265,6 +278,9 @@ function CarDetail({ car, cars, services, onEdit }) {
       </div>
       {car.notes && <p className="card p-4 mt-2 text-[14px] whitespace-pre-wrap">{car.notes}</p>}
 
+      <SectionTitle>ביטוח</SectionTitle>
+      <InsuranceCard car={car} onEdit={() => setInsuring(true)} />
+
       <SectionTitle>היסטוריית טיפולים</SectionTitle>
       {history.length === 0 ? (
         <Empty icon={<Wrench size={28} strokeWidth={1.8} />} title="אין עדיין טיפולים" text="רושמים כל טיפול, טסט או תיקון עם צילום של החשבונית, והכל נשמר כאן לפי תאריך." />
@@ -296,6 +312,21 @@ function CarDetail({ car, cars, services, onEdit }) {
           />
         )}
       </Sheet>
+      <Sheet open={insuring} onClose={() => setInsuring(false)} title="ביטוח הרכב">
+        {insuring && (
+          <InsuranceForm
+            car={car}
+            onSave={async (values) => {
+              try {
+                await cars.update(car.id, values);
+                setInsuring(false);
+              } catch {
+                // useTable כבר הציג את השגיאה; הטופס נשאר פתוח כדי לא לאבד את מה שהוקלד
+              }
+            }}
+          />
+        )}
+      </Sheet>
       <Sheet open={!!viewing} onClose={() => setViewing(null)} title="תמונה">
         {viewing && <img src={viewing} alt="" className="w-full rounded-2xl" />}
       </Sheet>
@@ -309,6 +340,91 @@ const Row = ({ label, value }) => (
     <span className="num font-medium">{value}</span>
   </div>
 );
+
+function InsuranceCard({ car, onEdit }) {
+  if (!hasInsurance(car))
+    return (
+      <button type="button" className="card press w-full flex items-center justify-between px-4 h-14 text-[14px] text-accent-text" onClick={onEdit}>
+        <span>הוספת פרטי ביטוח</span>
+        <ShieldCheck size={18} />
+      </button>
+    );
+  const { insurance_company: company, insurance_comprehensive: comp, insurance_mandatory: mandatory, insurance_due: due } = car;
+  const d = daysUntil(due);
+  return (
+    <div className="card divide-y text-[14px]">
+      {company && <Row label="איפה סגרנו" value={company} />}
+      {comp != null && <Row label="מקיף" value={money(Number(comp))} />}
+      {mandatory != null && <Row label="חובה" value={money(Number(mandatory))} />}
+      {comp != null && mandatory != null && <Row label="סה״כ ביטוח" value={money(Number(comp) + Number(mandatory))} />}
+      {due && (
+        <>
+          <Row label="תאריך לתשלום" value={<span className={TONE[testState(d)]}>{`${fmtDate(due)} · ${relDays(d)}`}</span>} />
+          <a
+            href={`/api/ics?${new URLSearchParams({ date: due, title: `תשלום ביטוח ל${carName(car)} (${fmtPlate(car.plate)})`, uid: `insurance-${car.id}-${due}` })}`}
+            target="_blank"
+            rel="noreferrer"
+            className="press w-full flex items-center justify-between px-4 h-12 text-accent-text"
+          >
+            <span>הוספה ליומן · התראה שבוע לפני</span>
+            <CalendarPlus size={17} />
+          </a>
+        </>
+      )}
+      <button type="button" className="press w-full flex items-center justify-between px-4 h-12 text-accent-text" onClick={onEdit}>
+        <span>עריכת פרטי הביטוח</span>
+        <ShieldCheck size={17} />
+      </button>
+    </div>
+  );
+}
+
+function InsuranceForm({ car, onSave }) {
+  const [saving, setSaving] = useState(false);
+  const [f, setF] = useState({
+    company: car.insurance_company || "",
+    comprehensive: car.insurance_comprehensive ?? "",
+    mandatory: car.insurance_mandatory ?? "",
+    due: car.insurance_due || "",
+  });
+  const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
+  const cost = (v) => (String(v).trim() === "" ? null : toNumber(v));
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        await onSave({
+          insurance_company: f.company.trim() || null,
+          insurance_comprehensive: cost(f.comprehensive),
+          insurance_mandatory: cost(f.mandatory),
+          insurance_due: f.due || null,
+        });
+        setSaving(false);
+      }}
+    >
+      <Field label="איפה סגרנו ביטוח?">
+        <input className="field" value={f.company} onChange={set("company")} placeholder="חברת הביטוח או הסוכן" />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="עלות מקיף">
+          <input className="field num" inputMode="decimal" value={f.comprehensive} onChange={set("comprehensive")} placeholder="₪0" />
+        </Field>
+        <Field label="עלות חובה">
+          <input className="field num" inputMode="decimal" value={f.mandatory} onChange={set("mandatory")} placeholder="₪0" />
+        </Field>
+      </div>
+      <Field label="תאריך לתשלום">
+        <input type="date" className="field" value={f.due} onChange={set("due")} />
+      </Field>
+      <button type="submit" className="btn btn-primary w-full" disabled={saving}>
+        שמירה
+      </button>
+    </form>
+  );
+}
 
 function ServiceCard({ s, onOpen, onPhoto }) {
   const k = SERVICE_KINDS[s.kind] ?? SERVICE_KINDS.other;
@@ -455,7 +571,7 @@ function CarForm({ car, onSave, onDelete }) {
       )}
       {!isDemoMode && <PhotoField label="צילום של הרכב שלכם" path={photo.remove ? null : car.photo_path} file={photo.file} onChange={setPhoto} />}
       <Field label="הערות">
-        <textarea className="field" rows={2} value={f.notes} onChange={set("notes")} placeholder="ביטוח, מוסך קבוע, קוד רדיו…" />
+        <textarea className="field" rows={2} value={f.notes} onChange={set("notes")} placeholder="מוסך קבוע, קוד רדיו…" />
       </Field>
       <div className="flex gap-2 pt-2">
         <button type="submit" className="btn btn-primary flex-1" disabled={digits.length < 5}>
